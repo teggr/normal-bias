@@ -34,7 +34,7 @@ async function login(p){
    fs.writeFileSync(path.join(out,'api.pid'),String(replacement.pid));
    async function ready(){return new Promise(resolve=>{const r=https.get(fixture.origin+'/api',{ca:fs.readFileSync(path.join(out,'tls.crt'))},response=>{response.resume();resolve(response.statusCode===200)});r.on('error',()=>resolve(false));r.setTimeout(1000,()=>{r.destroy();resolve(false)})})}
    let healthy=false;for(let i=0;i<150;i++){if(await ready()){healthy=true;break}await wait(100)}assert.ok(healthy,'Restarted fixture became healthy');
-   await p.reload();await p.getByRole('button',{name:'Play Morning Circuit',exact:true}).waitFor();checks.push('real API restart restores installed app session from H2');
+   await p.reload();await p.getByRole('button',{name:'Play Morning Circuit',exact:true}).waitFor();checks.push('real API restart restores installed app session from SQLite');
   }
   await context.setOffline(true);await p.reload();await p.getByRole('button',{name:'Retry connection',exact:true}).waitFor();await context.setOffline(false);await click(p,'Retry connection');await p.getByRole('button',{name:'Play Morning Circuit',exact:true}).waitFor();checks.push('offline cached shell and retry preserve session');
   const urls=await p.evaluate(async()=>{const result=[];for(const name of await caches.keys())for(const req of await(await caches.open(name)).keys())result.push(new URL(req.url).pathname);return result});assert.ok(!urls.some(url=>url.startsWith('/api')));assert.ok(urls.includes('/account-link.js'));checks.push('cache contains fragment handler and no private API/audio responses');

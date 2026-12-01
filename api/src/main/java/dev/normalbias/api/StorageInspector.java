@@ -24,6 +24,8 @@ public class StorageInspector {
         music = root.resolve("music");
     }
 
+    Path root() { return root; }
+
     void inspect(boolean full, Observer observer) throws IOException {
         var tracks = store.inspectionSnapshot();
         observer.snapshot(tracks.size());
@@ -34,10 +36,10 @@ public class StorageInspector {
         inspectMusic(observer);
         inspectDirectory(music.resolve("staging"), true, observer);
         inspectDirectory(music.resolve("quarantine"), false, observer);
-        synchronized (store) {
-            var active = store.activeUploadNames();
+        try (var coordination = store.coordinate()) {
+
             db.query("SELECT id, staging_name FROM pending_uploads ORDER BY id", rows -> {
-                if (!active.contains(rows.getString(2))) observer.finding(new Finding("PENDING_UPLOAD",
+                if (!StorageOperations.active(music.resolve("staging").resolve(rows.getString(2)))) observer.finding(new Finding("PENDING_UPLOAD",
                         "music/staging/" + rows.getString(2), rows.getString(1), "Restart recovery required"));
             });
             for (String id : db.queryForList("SELECT id FROM pending_deletions ORDER BY id", String.class)) {
@@ -51,7 +53,7 @@ public class StorageInspector {
         BasicFileAttributes before;
         FileChannel channel;
         long audioVersion;
-        synchronized (store) {
+        try (var coordination = store.coordinate()) {
             if (!snapshot.equals(current(snapshot.id()))) return true;
             if (!snapshot.id().matches("[a-f0-9]{64}")) {
                 observer.finding(new Finding("INVALID_ID", "", snapshot.id(), "Invalid catalogue content ID"));
@@ -86,7 +88,7 @@ public class StorageInspector {
         try (channel; var input = Channels.newInputStream(channel)) { hash = hash(input); }
         catch (InterruptedIOException e) { throw e; }
         catch (IOException e) { failure = e; }
-        synchronized (store) {
+        try (var coordination = store.coordinate()) {
             if (audioVersion != store.audioVersion(snapshot.id()) || !snapshot.equals(current(snapshot.id()))) return true;
             BasicFileAttributes after;
             try { after = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS); }
@@ -127,7 +129,7 @@ public class StorageInspector {
                 interrupted();
                 String name = file.getFileName().toString();
                 if (name.equals("staging") || name.equals("quarantine")) continue;
-                synchronized (store) {
+                try (var coordination = store.coordinate()) {
                     if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) continue;
                     if (name.matches("[a-f0-9]{64}\\.mp3")) {
                         String id = name.substring(0, 64);
@@ -156,9 +158,9 @@ public class StorageInspector {
         try (var files = Files.list(directory)) {
             for (Path file : files.sorted().toList()) {
                 interrupted();
-                synchronized (store) {
+                try (var coordination = store.coordinate()) {
                     if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) continue;
-                    if (staging && (store.activeUploadNames().contains(file.getFileName().toString())
+                    if (staging && (StorageOperations.active(file)
                             || db.queryForObject("SELECT COUNT(*) FROM pending_uploads WHERE staging_name = ?", Integer.class,
                             file.getFileName().toString()) != 0)) continue;
                     finding(observer, staging ? "STAGING_FILE" : "QUARANTINED", file, null, "Preserved for inspection");

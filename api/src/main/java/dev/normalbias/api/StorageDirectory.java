@@ -1,40 +1,18 @@
 package dev.normalbias.api;
 
 import java.io.IOException;
-import java.nio.channels.*;
 import java.nio.file.*;
 
-/** Prevents multiple API processes from owning the same data directory. */
+/** Canonical shared library root. Only individual operations take exclusive locks. */
 public final class StorageDirectory implements AutoCloseable {
     private final Path root;
-    private final FileChannel channel;
-    private final FileLock lock;
-
     public StorageDirectory(Path directory, boolean create) throws IOException {
-        root = directory.toAbsolutePath().normalize();
-        if (create) Files.createDirectories(root);
-        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Data directory must be an existing directory, not a symlink");
-        Path lockFile = root.resolve(".normal-bias.lock");
-        if (Files.isSymbolicLink(lockFile)) throw new IOException("Data-directory lock must not be a symlink");
-        channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-        FileLock acquired;
-        try {
-            acquired = channel.tryLock();
-        } catch (IOException | OverlappingFileLockException e) {
-            channel.close();
-            throw new IOException("Data directory is already in use by another API process", e);
-        }
-        if (acquired == null) {
-            channel.close();
-            throw new IOException("Data directory is already in use by another API process");
-        }
-        lock = acquired;
+        if (create) Files.createDirectories(directory);
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Data directory must be an existing directory, not a symlink");
+        root=directory.toRealPath();
     }
-
     public Path root() { return root; }
-
-    @Override public void close() throws IOException {
-        try { lock.release(); }
-        finally { channel.close(); }
-    }
+    LibraryLock coordinate() { return namedLock("library"); }
+    LibraryLock namedLock(String name) { return new LibraryLock(root.resolve(".normal-bias-"+name+".lock")); }
+    @Override public void close() { }
 }

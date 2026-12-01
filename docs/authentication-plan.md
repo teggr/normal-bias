@@ -1,5 +1,7 @@
 # Authentication plan
 
+Storage update (2026-12-01): current sources use SQLite only with same-host instance overlap. Earlier H2/Flyway-version references below describe the original milestone; the current lineage and shared-job behaviour are in [storage reliability](storage-reliability.md). Retained historical services are unchanged.
+
 Updated 2026-11-23 after Robin settled the product decisions, authorised the bounded native-audio check, then requested implementation starting with server accounts/sessions and scoped playback URLs. The server foundation is implemented as described in [the operating/API guide](authentication.md). Robin subsequently authorised web/iPhone login, remembered sessions, logout and scoped playback renewal, now integrated in shared Java code. The foundation was merged in [PR #13](https://github.com/teggr/normal-bias/pull/13), local base `5198074`; the authorised account-flow follow-up below is open for review in [PR #14](https://github.com/teggr/normal-bias/pull/14), implementation commit `e3bd463`. Public deployment remains separate.
 
 ## Server and client milestones delivered — 2026-11-23

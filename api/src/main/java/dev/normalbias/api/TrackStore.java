@@ -22,13 +22,23 @@ public class TrackStore {
     private final Path music;
     private final Path staging;
     private final StorageOperations operations;
-    private final Set<String> activeUploads = new HashSet<>();
-    private final Map<String, Long> audioVersions = new HashMap<>();
-    private long mutationSequence;
+    private final Map<String, java.nio.channels.FileChannel> uploadLocks = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<String> activeUploads = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final long maxBytes;
     static final RowMapper<Track> ROW = (r, n) -> new Track(r.getString("id"),
             r.getString("filename"), r.getString("title"), r.getString("artist"), r.getString("album"),
-            r.getLong("duration_ms"), r.getLong("size_bytes"), r.getObject("created_at", OffsetDateTime.class), r.getString("artwork_revision"));
+            r.getLong("duration_ms"), r.getLong("size_bytes"), databaseTime(r, "created_at"), r.getString("artwork_revision"));
+
+    static OffsetDateTime databaseTime(java.sql.ResultSet row, String column) throws java.sql.SQLException {
+        return parseTime(row.getString(column));
+    }
+    static OffsetDateTime parseTime(String text) {
+        String value = text.replace(' ', 'T');
+        try { return OffsetDateTime.parse(value); }
+        catch (java.time.format.DateTimeParseException noZone) { return java.time.LocalDateTime.parse(value).atOffset(ZoneOffset.UTC); }
+    }
+    Path root() { return staging.getParent().getParent(); }
+    LibraryLock coordinate() { return operations.coordinate(); }
 
     public TrackStore(JdbcTemplate db, StorageOperations operations,
                       @Value("${normalbias.max-upload-bytes}") long maxBytes) throws IOException {
@@ -39,42 +49,44 @@ public class TrackStore {
         music = staging.getParent();
     }
 
-    public synchronized TrackPage list(int offset, int limit, String query) {
+    public TrackPage list(int offset, int limit, String query) {
         return list(offset, limit, query, null, null);
     }
 
-    public synchronized TrackPage list(int offset, int limit, String query, String artist, String album) {
+    public TrackPage list(int offset, int limit, String query, String artist, String album) {
         return list(offset, limit, query, artist, album, "");
     }
 
-    public synchronized TrackPage list(int offset, int limit, String query, String artist, String album, String sort) {
+    public TrackPage list(int offset, int limit, String query, String artist, String album, String sort) {
         boolean alphabetical = BrowseOrder.alphabetical(sort);
         var selection = LibraryBrowse.selection("songs", query, artist, album);
         if (offset < 0 || limit < 1 || limit > 200) throw error(HttpStatus.BAD_REQUEST, "Invalid pagination");
         long total = db.queryForObject("SELECT COUNT(*) FROM (" + selection.sql() + ") browse", Long.class, selection.args().toArray());
         var parameters = new ArrayList<>(selection.args());
         Collections.addAll(parameters, limit, offset);
-        var items = db.query(selection.sql() + (alphabetical ? " ORDER BY title_sort, title, id" : " ORDER BY created_at, id") + " LIMIT ? OFFSET ?",
+        var items = db.query(selection.sql() + (alphabetical ? " ORDER BY title_sort, title, id" : " ORDER BY NB_TIME_KEY(created_at), id") + " LIMIT ? OFFSET ?",
                 ROW, parameters.toArray());
         return new TrackPage(items, offset, limit, total);
     }
 
-    public synchronized Track edit(String id, JsonNode changes) {
-        Track existing = get(id);
-        if (!changes.isObject() || changes.isEmpty()) {
-            throw error(HttpStatus.BAD_REQUEST, "Provide a nonempty metadata object");
-        }
-        var fields = changes.fieldNames();
-        while (fields.hasNext()) {
-            if (!Set.of("title", "artist", "album").contains(fields.next())) {
-                throw error(HttpStatus.BAD_REQUEST, "Only title, artist and album can be edited");
+    public Track edit(String id, JsonNode changes) {
+        try (var coordination = coordinate()) {
+            Track existing = get(id);
+            if (!changes.isObject() || changes.isEmpty()) {
+                throw error(HttpStatus.BAD_REQUEST, "Provide a nonempty metadata object");
             }
+            var fields = changes.fieldNames();
+            while (fields.hasNext()) {
+                if (!Set.of("title", "artist", "album").contains(fields.next())) {
+                    throw error(HttpStatus.BAD_REQUEST, "Only title, artist and album can be edited");
+                }
+            }
+            String title = editedText(changes, "title", existing.title());
+            String artist = editedText(changes, "artist", existing.artist());
+            String album = editedText(changes, "album", existing.album());
+            db.update("UPDATE tracks SET title = ?, artist = ?, album = ?, metadata_revision = metadata_revision + 1 WHERE id = ?", title, artist, album, id);
+            return get(id);
         }
-        String title = editedText(changes, "title", existing.title());
-        String artist = editedText(changes, "artist", existing.artist());
-        String album = editedText(changes, "album", existing.album());
-        db.update("UPDATE tracks SET title = ?, artist = ?, album = ?, metadata_revision = metadata_revision + 1 WHERE id = ?", title, artist, album, id);
-        return get(id);
     }
 
     private static String editedText(JsonNode changes, String name, String previous) {
@@ -90,11 +102,13 @@ public class TrackStore {
         return text;
     }
 
-    // Share the upload commit monitor so deleting cannot remove a newly re-uploaded file.
-    public synchronized void delete(String id) throws IOException {
-        Track track = get(id);
-        try { operations.delete(track); }
-        finally { audioVersions.put(id, ++mutationSequence); }
+    // Share the upload commit operation lock so deleting cannot remove a newly re-uploaded file.
+    public void delete(String id) throws IOException {
+        try (var coordination = coordinate()) {
+            Track track = get(id);
+            try { operations.delete(track); }
+            finally { changed(id); }
+        }
     }
 
     public Track get(String id) {
@@ -106,6 +120,10 @@ public class TrackStore {
         return db.query("SELECT * FROM tracks WHERE id = ?", ROW, id).stream().findFirst();
     }
 
+    record Audio(Track track, RandomAccessFile file) implements AutoCloseable { public void close() throws IOException { file.close(); } }
+    Audio openAudio(String id) throws IOException {
+        try (var coordination = coordinate()) { Track track = get(id); return new Audio(track, new RandomAccessFile(path(track).toFile(), "r")); }
+    }
     public Path path(Track track) { return music.resolve(track.id() + ".mp3"); }
 
     public UploadResult upload(InputStream input, String filename, long declaredSize) throws IOException {
@@ -151,37 +169,55 @@ public class TrackStore {
             return commit(temp, track);
         } finally {
             // A failed commit may have a durable intent; preserve its source bytes for replay.
-            synchronized (this) {
+            {
                 try { if (!handedToCommit) Files.deleteIfExists(temp); }
-                finally { activeUploads.remove(temp.getFileName().toString()); }
+                finally {
+                    String name = temp.getFileName().toString();
+                    var channel = uploadLocks.remove(name);
+                    if (channel != null) try (var coordination = coordinate()) { StorageOperations.endUploadLease(temp, channel); }
+                    activeUploads.remove(name);
+                }
             }
         }
     }
 
-    private synchronized Path beginUpload() throws IOException {
-        Path file = Files.createTempFile(staging, "upload-", ".part");
-        activeUploads.add(file.getFileName().toString());
-        return file;
+    private Path beginUpload() throws IOException {
+        try (var coordination = coordinate()) {
+            Path file = Files.createTempFile(staging, "upload-", ".part");
+            java.nio.channels.FileChannel channel;
+            try { channel = StorageOperations.beginUploadLease(file); }
+            catch (IOException | RuntimeException failure) { Files.deleteIfExists(file); throw failure; }
+            uploadLocks.put(file.getFileName().toString(), channel);
+            activeUploads.add(file.getFileName().toString());
+            return file;
+        }
     }
 
-    synchronized Set<String> activeUploadNames() { return Set.copyOf(activeUploads); }
+    Set<String> activeUploadNames() { return Set.copyOf(activeUploads); }
 
-    synchronized long audioVersion(String id) { return audioVersions.getOrDefault(id, 0L); }
+    long audioVersion(String id) {
+        return db.queryForList("SELECT revision FROM audio_versions WHERE id=?", Long.class, id).stream().findFirst().orElse(0L);
+    }
+    private void changed(String id) {
+        db.update("INSERT INTO audio_versions VALUES(?,1) ON CONFLICT(id) DO UPDATE SET revision=revision+1", id);
+    }
 
-    synchronized List<Track> inspectionSnapshot() { return db.query("SELECT * FROM tracks ORDER BY id", ROW); }
+    List<Track> inspectionSnapshot() { return db.query("SELECT * FROM tracks ORDER BY id", ROW); }
 
-    // Serialize the file/row commit and duplicate check within the single service instance.
-    private synchronized UploadResult commit(Path temp, Track track) throws IOException {
-        try {
-            Optional<Track> existing = find(track.id());
-            if (existing.isPresent()) {
-                if (StorageOperations.matches(path(existing.get()), existing.get())) Files.deleteIfExists(temp);
-                else operations.install(existing.get(), temp); // Restore audio without losing edited metadata.
-                return new UploadResult(existing.get(), false);
-            }
-            operations.install(track, temp);
-            return new UploadResult(track, true);
-        } finally { audioVersions.put(track.id(), ++mutationSequence); }
+    // Serialize the file/row commit and duplicate check within the shared library.
+    private UploadResult commit(Path temp, Track track) throws IOException {
+        try (var coordination = coordinate()) {
+            try {
+                Optional<Track> existing = find(track.id());
+                if (existing.isPresent()) {
+                    if (StorageOperations.matches(path(existing.get()), existing.get())) Files.deleteIfExists(temp);
+                    else operations.install(existing.get(), temp); // Restore audio without losing edited metadata.
+                    return new UploadResult(existing.get(), false);
+                }
+                operations.install(track, temp);
+                return new UploadResult(track, true);
+            } finally { changed(track.id()); }
+        }
     }
 
     private static String text(String s) {

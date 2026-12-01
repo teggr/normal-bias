@@ -22,7 +22,8 @@ public class EmbeddedArtwork {
         if (cache.containsKey(id)) return cache.get(id);
         byte[] result = null;
         try {
-            byte[] embedded = readImage(store.path(track));
+            byte[] embedded;
+            try (var coordination = store.coordinate()) { embedded = readImage(store.path(track)); }
             if (embedded != null && embedded.length > 0 && embedded.length <= 8 * 1024 * 1024) {
                 result = normalize(embedded);
             }

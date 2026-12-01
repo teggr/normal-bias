@@ -1,8 +1,10 @@
 # Match an album and fill missing artwork
 
+Storage update (2026-12-01): current sources use SQLite only with same-host instance overlap. Earlier H2/Flyway-version references below describe the original milestone; the current lineage and shared-job behaviour are in [storage reliability](storage-reliability.md). Retained historical services are unchanged.
+
 The current API requires authentication/HTTPS by default. Listeners may retrieve track covers and the artwork revision; retained artwork matching/provenance/management endpoints are owner-only. Automatic background lookup remains service-side. See [authentication](authentication.md); unauthenticated examples require explicit loopback demo mode.
 
-The first increment uses MusicBrainz release search and Cover Art Archive release front covers. It runs in the local API; no audio is sent to either provider. Java 21, Maven, H2, Codename One 7.0.282 and ordinary loopback defaults are unchanged. See the [progress/decisions](album-matching-proposal.md) and dated [verification](verification.md).
+The first increment uses MusicBrainz release search and Cover Art Archive release front covers. It runs in the local API; no audio is sent to either provider. Java 21, Maven, SQLite, Codename One 7.0.282 and ordinary loopback defaults are unchanged. See the [progress/decisions](album-matching-proposal.md) and dated [verification](verification.md).
 
 ## Background service flow
 
@@ -56,7 +58,7 @@ The service identifies itself as `NormalBias/0.1 (https://github.com/teggr/norma
 
 MusicBrainz responses are limited to 1 MiB, images to 8 MiB, and bodies have a 15-second read deadline in addition to connection/header timeouts. Covers use the documented CAA `/release/{id}/front-500` route, with at most five requests through HTTPS redirects restricted to MusicBrainz, CAA and `archive.org` destinations. Untrusted hosts, credentials and nonstandard ports are rejected. JPEG/PNG dimensions are checked before decoding (maximum 4096 per side, 16 million pixels) and normalized to at most 512 pixels. The API never downloads images during playback or ordinary track/artwork GETs.
 
-Flyway V3 adds metadata/artwork revisions and separate assets, accepted selections and explicit track associations. Normalized bytes are first durably staged in H2, then written through a forced temporary file and atomic rename under `data/artwork/`. Only after publication does one database transaction commit provenance, associations and revisions. Failed/stale acceptance leaves prior associations intact. Startup reconstructs missing/corrupt files from H2 before serving requests; incomplete acceptance is never auto-applied. Legacy explicit lookup snapshots are not resumed after restart; V4 background leases/retry times survive restarts. This is recoverable application storage, not a power-loss guarantee.
+The SQLite V1 schema includes metadata/artwork revisions and separate assets, accepted selections and explicit track associations. Normalized bytes are first durably staged in SQLite, then written through a forced temporary file and atomic rename under `data/artwork/`. Only after publication does one database transaction commit provenance, associations and revisions. Failed/stale acceptance leaves prior associations intact. Startup reconstructs missing/corrupt files from SQLite before serving requests; incomplete acceptance is never auto-applied. Explicit lookup snapshots/previews are shared between same-host instances and retained until expiry; failed owners do not silently resume provider work. Background leases/retry times survive restarts. This is recoverable application storage, not a power-loss guarantee.
 
 Provenance includes provider, release and release-group/candidate metadata, source CAA route, acceptance time, image hash, selection revision and catalogue evidence. Deleting a track cascades its association only. Shared images, unreferenced assets and selection evidence are retained; safe garbage collection and backup/restore remain deferred. Audio inspection continues to inspect `music/`, not these sidecars. Do not delete the image recovery source manually or edit applied migrations.
 
@@ -72,4 +74,4 @@ CHROMIUM_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' npm
 RECORD_DEMO="$PWD/client/target/recordings/background-artwork" node client/tests/album-artwork.cjs
 ```
 
-`ArtworkFixtureApplication` exists only in test classes and supplies synthetic provider responses; it is not shipped in the application JAR. Browser scripts start disposable loopback catalogues, use synthetic audio and never touch the retained trial library. Service workers are blocked, so these checks do not establish installed-PWA caching. Generated images/audio/video and H2 data stay ignored. Physical-device, background/system control and CarPlay results must be recorded separately.
+`ArtworkFixtureApplication` exists only in test classes and supplies synthetic provider responses; it is not shipped in the application JAR. Browser scripts start disposable loopback catalogues, use synthetic audio and never touch the retained trial library. Service workers are blocked, so these checks do not establish installed-PWA caching. Generated images/audio/video and SQLite data stay ignored. Physical-device, background/system control and CarPlay results must be recorded separately.

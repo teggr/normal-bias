@@ -5,7 +5,7 @@ import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Shared by H2's generated keys, collection ordering and alphabet indexes. */
+/** Shared by SQLite's generated keys, collection ordering and alphabet indexes. */
 public final class BrowseOrder {
     private BrowseOrder() { }
     public static String sortKey(String name) {

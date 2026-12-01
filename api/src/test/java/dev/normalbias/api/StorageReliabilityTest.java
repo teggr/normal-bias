@@ -45,36 +45,9 @@ class StorageReliabilityTest {
     @Test void freshMigrationsRepeatAndChecksumDriftIsRejected() throws Exception {
         try (var fixture = new Fixture(root, true)) {
             SchemaMigrations.migrate(fixture.flyway());
-            assertEquals(6, fixture.db.queryForObject("SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"success\" = TRUE AND \"version\" IS NOT NULL", Integer.class));
-            fixture.db.update("UPDATE \"flyway_schema_history\" SET \"checksum\" = 0 WHERE \"version\" = '2'");
+            assertEquals(1, fixture.db.queryForObject("SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"success\" = TRUE AND \"version\" IS NOT NULL", Integer.class));
+            fixture.db.update("UPDATE \"flyway_schema_history\" SET \"checksum\" = 0 WHERE \"version\" = '1'");
             assertThrows(RuntimeException.class, () -> SchemaMigrations.migrate(fixture.flyway()));
-        }
-    }
-
-    @Test void legacyUpgradePreservesMetadataAndAudio() throws Exception {
-        Track track = track();
-        try (var fixture = new Fixture(root, false)) {
-            try (var input = getClass().getResourceAsStream("/db/migration/V1__catalogue.sql")) {
-                fixture.db.execute(new String(input.readAllBytes(), StandardCharsets.UTF_8));
-            }
-            insert(fixture, track);
-            Files.createDirectories(root.resolve("music"));
-            Files.write(root.resolve("music/" + track.id() + ".mp3"), tone);
-        }
-        try (var fixture = new Fixture(root, true)) {
-            var operations = fixture.operations();
-            assertEquals(track, fixture.db.queryForObject("SELECT * FROM tracks", TrackStore.ROW));
-            assertArrayEquals(tone, Files.readAllBytes(operations.path(track.id())));
-            assertEquals("6", fixture.flyway().info().current().getVersion().toString());
-        }
-    }
-
-    @Test void unexpectedLegacySchemaIsNotBaselined() throws Exception {
-        try (var fixture = new Fixture(root, false)) {
-            fixture.db.execute("CREATE TABLE tracks(id VARCHAR(64) PRIMARY KEY, title VARCHAR(20))");
-            assertThrows(IllegalStateException.class, () -> SchemaMigrations.migrate(fixture.flyway()));
-            assertEquals(0, fixture.db.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'flyway_schema_history'", Integer.class));
-            assertEquals(0, fixture.db.queryForObject("SELECT COUNT(*) FROM tracks", Integer.class));
         }
     }
 
@@ -208,17 +181,17 @@ class StorageReliabilityTest {
 
     private static final class Fixture implements AutoCloseable {
         final StorageDirectory directory;
-        final SingleConnectionDataSource source;
+        final SqliteDataSource source;
         final JdbcTemplate db;
         Fixture(Path root, boolean migrate) throws Exception {
             directory = new StorageDirectory(root, true);
-            source = new SingleConnectionDataSource("jdbc:h2:file:" + root.resolve("catalogue") + ";WRITE_DELAY=0", "sa", "", true);
+            source = new SqliteDataSource("jdbc:sqlite:" + root.resolve("catalogue.sqlite"));
             db = new JdbcTemplate(source);
             try { if (migrate) SchemaMigrations.migrate(flyway()); }
             catch (Exception e) { close(); throw e; }
         }
-        Flyway flyway() { return Flyway.configure().dataSource(source).baselineVersion("1").cleanDisabled(true).load(); }
+        Flyway flyway() { return Flyway.configure().dataSource(source).locations("classpath:db/sqlite").cleanDisabled(true).load(); }
         StorageOperations operations() throws IOException { return new StorageOperations(db, new DataSourceTransactionManager(source), directory); }
-        @Override public void close() throws IOException { try { source.destroy(); } finally { directory.close(); } }
+        @Override public void close() throws IOException { directory.close(); }
     }
 }

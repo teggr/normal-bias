@@ -2,7 +2,12 @@
 /data/
 *.mv.db
 *.trace.db
+*.sqlite
+*.sqlite-*
 .idea/
 *.iml
 client/tests/node_modules/
 **/__pycache__/
+.deploy4j/secrets
+.deploy4j/secrets.*
+!.deploy4j/secrets.example

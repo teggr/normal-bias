@@ -29,8 +29,8 @@ class AuthServiceTest {
         final StorageDirectory storage; final JdbcTemplate db; final AuthService auth; final Time time;
         Fixture(Path path, Time time) throws Exception {
             this.time = time; storage = new StorageDirectory(path, true);
-            var source = new DriverManagerDataSource("jdbc:h2:file:" + path.resolve("catalogue"), "sa", "");
-            SchemaMigrations.migrate(Flyway.configure().dataSource(source).locations("classpath:db/migration").load());
+            var source = new SqliteDataSource("jdbc:sqlite:" + path.resolve("catalogue.sqlite"));
+            SchemaMigrations.migrate(Flyway.configure().dataSource(source).locations("classpath:db/sqlite").load());
             db = new JdbcTemplate(source);
             auth = new AuthService(db, new AuthSecurity("required", "127.0.0.1").authPasswords(), time, new DataSourceTransactionManager(source));
         }
@@ -38,7 +38,7 @@ class AuthServiceTest {
         AuthService.Issued login(String name) { return auth.login(name, PASSWORD, "BEARER", "synthetic-address"); }
         String listener() { var invite = auth.invitation(); auth.accept(invite.token(), "Listener", PASSWORD); return invite.token(); }
         void track() { db.update("INSERT INTO tracks (id, filename, title, duration_ms, size_bytes, created_at) VALUES (?, 'synthetic.mp3', 'Synthetic', 1000, 1, CURRENT_TIMESTAMP)", TRACK); }
-        @Override public void close() throws Exception { db.execute("SHUTDOWN"); storage.close(); }
+        @Override public void close() throws Exception { storage.close(); }
     }
     static void status(int code, org.junit.jupiter.api.function.Executable operation) {
         assertEquals(code, assertThrows(ResponseStatusException.class, operation).getStatusCode().value());
@@ -154,13 +154,14 @@ class AuthServiceTest {
     }
     @Test void localCommandsUseOwnerOnlySocketAndTheExistingService() throws Exception {
         try (var f = new Fixture(directory, new Time()); var admin = new AuthAdmin(f.auth, new com.fasterxml.jackson.databind.ObjectMapper(), f.storage, new AuthSecurity("required", "127.0.0.1"))) {
-            Path socket = AuthAdmin.socket(directory);
+            Path socket;
+            try (var paths = Files.list(AuthAdmin.socket(directory).getParent())) { socket = paths.filter(p -> p.toString().endsWith(".sock")).findFirst().orElseThrow(); }
             assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(socket.getParent()));
             assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(socket));
             assertEquals(true, AuthAdmin.exchange(directory, Map.of("operation", "bootstrap", "username", "owner", "password", PASSWORD)).get("ok"));
             assertEquals(false, AuthAdmin.exchange(directory, Map.of("operation", "bootstrap", "username", "other", "password", PASSWORD)).get("ok"));
             assertEquals(true, AuthAdmin.exchange(directory, Map.of("operation", "invite")).get("ok"));
-            assertThrows(java.io.IOException.class, () -> new StorageDirectory(directory, true));
+            try (var overlapping = new StorageDirectory(directory, true)) { assertEquals(f.storage.root(), overlapping.root()); }
         }
         assertFalse(Files.exists(AuthAdmin.socket(directory)));
     }

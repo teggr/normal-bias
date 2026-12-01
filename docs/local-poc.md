@@ -1,5 +1,7 @@
 # First local PoC
 
+For the prepared combined API/web container, deploy4j configuration and SQLite overlap procedure, see [deployment preparation](deployment.md). `GET/HEAD /up` is an additive anonymous, empty readiness endpoint: 200 when the running application's SQLite connection answers a probe, 503 on database access failure. It does not replace online library inspection or change `/api` authentication.
+
 ## Build and run
 
 The API requires authentication by default; HTTP is the initial Tailscale transport, with HTTPS enforcement configurable; see [authentication](authentication.md). The commands and unauthenticated curl examples below explicitly use **loopback demo mode** for the current client. Required mode instead uses credentials, advertised action links and scoped audio URLs.
@@ -13,7 +15,7 @@ java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar --normalbias.auth.mode=d
 java -jar cli/target/normal-bias-cli-0.1.0-SNAPSHOT.jar api/src/test/resources
 ```
 
-The server binds to `127.0.0.1:8080`. Keep this binding for demo mode; startup rejects non-loopback demo binds. Required mode has server accounts/sessions and accepts HTTP by default (`normalbias.auth.require-https=true` requires direct HTTPS and returns 426 for plain API requests); shared-client login and scoped playback are integrated, while public deployment remains deferred. A separate explicitly opted-in `private-demo` mode permits read-only catalogue/artwork/audio on a literal RFC1918 IPv4 bind, denies account/upload/management routes and is intended only for the isolated LAN phone demo. It does not change loopback-only `demo` or control required-mode transport; see the [authentication guide](authentication.md) and [device helper](local-device-trial.md#authorised-http-phone-demo--2026-11-26). H2's web console is disabled. There is no cloud storage, deployment configuration or network database. Start only one service per data directory. An exclusive data-directory lock prevents a second API process; H2 also locks its embedded catalogue.
+The server binds to `127.0.0.1:8080`. Keep this binding for demo mode; startup rejects non-loopback demo binds. Required mode has server accounts/sessions and accepts HTTP by default (`normalbias.auth.require-https=true` requires direct HTTPS and returns 426 for plain API requests); shared-client login and scoped playback are integrated, while public deployment remains deferred. A separate explicitly opted-in `private-demo` mode permits read-only catalogue/artwork/audio on a literal RFC1918 IPv4 bind, denies account/upload/management routes and is intended only for the isolated LAN phone demo. It does not change loopback-only `demo` or control required-mode transport; see the [authentication guide](authentication.md) and [device helper](local-device-trial.md#authorised-http-phone-demo--2026-11-26). The service uses local SQLite WAL storage. Multiple application instances on the same host may share the complete library directory using the documented operation/worker locks; network-filesystem and multi-host SQLite are unsupported. The repository includes container/deploy4j configuration, but no deployment is performed automatically.
 
 To use a separate test data directory and loopback port:
 
@@ -22,7 +24,7 @@ java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar --normalbias.auth.mode=d
 java -jar cli/target/normal-bias-cli-0.1.0-SNAPSHOT.jar api/src/test/resources http://127.0.0.1:8081
 ```
 
-The data directory contains `catalogue.mv.db`, `.normal-bias.lock`, `music/<sha256>.mp3`, temporary `music/staging/*.part` files and preserved `music/quarantine/` entries. Files and database are ignored by Git. Preserve the database and music together when moving the collection, with the service stopped. Startup runs Flyway migrations and replays pending operations before serving HTTP. Backup/restore is deferred to deployment. See [storage reliability](storage-reliability.md) for upgrade checks, recovery and background online inspection.
+The data directory contains `catalogue.sqlite` (plus its WAL/SHM sidecars), `.normal-bias-library.lock`, `music/<sha256>.mp3`, temporary `music/staging/*.part` files and preserved `music/quarantine/` entries. Files and database are ignored by Git. Preserve the database and music together when moving the collection, with the service stopped. Startup runs Flyway migrations and replays pending operations before serving HTTP. Backup/restore is deferred to deployment. See [storage reliability](storage-reliability.md) for upgrade checks, recovery and background online inspection.
 
 ## HTTP contract
 
@@ -54,11 +56,11 @@ All collection queries use the same page envelope; there is no unbounded get-all
 
 Search trims `q` (maximum 1024 characters) and matches a case-insensitive literal substring in any of title, artist, album or filename. `%`, `_` and quotes are literal characters. The whole query must match within a field; there is no token splitting, fuzzy matching, relevance ranking or accent folding. Results retain creation-time/ID order. Each page and its total are consistent within the single service instance; separate page requests are not a snapshot if tracks are added, edited or deleted between requests.
 
-H2 evaluates substring filters over catalogue metadata; audio files are never read for search. A dedicated full-text index is not required by this implementation. The automated scale check uses 14,000 synthetic catalogue entries, exercises common/rare/absent terms and pagination, and prints observed HTTP latency without imposing a hardware-dependent timing assertion. See the verification record for measured results and limits.
+SQLite evaluates substring filters over catalogue metadata; audio files are never read for search. A dedicated full-text index is not required by this implementation. The automated scale check uses 14,000 synthetic catalogue entries, exercises common/rare/absent terms and pagination, and prints observed HTTP latency without imposing a hardware-dependent timing assertion. See the verification record for measured results and limits.
 
 Metadata PATCH requires a nonempty JSON object containing only `title`, `artist` and/or `album`. Omitted fields retain their values. Values must be strings or null; strings are trimmed, limited to 1024 characters and reject embedded control characters. Title cannot be blank or null. Null or blank artist/album clears that field. Invalid edits return 400 without changing any fields. Unknown or read-only fields are rejected. Malformed JSON returns 400; unsupported content types return 415.
 
-Edits affect H2 catalogue metadata only: stored audio, embedded tags, filename, hash ID, duration, size and creation time stay unchanged. Duplicate uploads return the existing edited metadata. Deleting a track removes its audio as well; re-uploading the same MP3 creates it anew using embedded tags. A missing audio file does not prevent deleting its stale row. Upload commits, edits, deletes and page queries share a single-instance lock so writes cannot interleave within those operations. Audio streaming is not locked; a concurrent deletion may prevent a stream from opening.
+Edits affect SQLite catalogue metadata only: stored audio, embedded tags, filename, hash ID, duration, size and creation time stay unchanged. Duplicate uploads return the existing edited metadata. Deleting a track removes its audio as well; re-uploading the same MP3 creates it anew using embedded tags. A missing audio file does not prevent deleting its stale row. Upload commits, edits, deletes and recovery use a short cross-process library lock. Audio descriptors open under that lock, then drain without holding it, so a peer deletion cannot invalidate an already-open stream. Counts/page contents remain live projections, not a frozen browsing snapshot.
 
 ```sh
 curl 'http://127.0.0.1:8080/api/tracks?q=synthetic&offset=0&limit=50'
@@ -95,7 +97,7 @@ These are restart-recovery protocols, not an atomic database/filesystem transact
 
 ## Verification
 
-`mvn clean verify` runs Java unit tests and live HTTP integration tests using a random loopback port and a temporary file-backed H2 catalogue. Tests use only the bundled synthetic MP3 and generated bytes. FFmpeg is not needed to build or test.
+`mvn clean verify` runs Java unit tests and live HTTP integration tests using a random loopback port and a temporary file-backed SQLite catalogue. Tests use only the bundled synthetic MP3 and generated bytes. FFmpeg is not needed to build or test.
 
 See [verification record](verification.md) for observed results from the task environment, including any checks not run.
 

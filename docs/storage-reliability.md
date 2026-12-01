@@ -1,95 +1,79 @@
-# Local storage reliability
+# SQLite storage and overlapping instances
 
-This milestone adds versioned schema migrations, restart recovery and online inspection to the single-instance Java/H2 service. Backup and restore are deferred to the deployment story, as Robin requested on 2026-11-18. No deployment, cloud storage or listening client is included.
+Current storage is **SQLite only**, selected on 2026-12-01. The H2 dependency, migration scripts and compatibility/conversion code have been removed at Robin's request. Start with a fresh SQLite library; existing retained services and their data are not changed by this source update. Backup/restore operations remain part of deployment preparation.
 
-## Migrations and existing catalogues
+## Database and migrations
 
-The API runs Flyway before storage recovery and before serving HTTP. SQL migrations live in `api/src/main/resources/db/migration/`:
+The pinned driver is `org.xerial:sqlite-jdbc:3.53.4.0`. The API uses `jdbc:sqlite:${normalbias.data-dir}/catalogue.sqlite`, with WAL journalling, `synchronous=FULL`, foreign keys enabled on every connection, a 30-second busy timeout and immediate write transactions. A four-connection pool bounds database concurrency. The database must be `catalogue.sqlite` in the canonical `normalbias.data-dir`; separate-database overrides are rejected so database and filesystem locks cannot diverge. Startup refuses to create a new catalogue inside an already populated library directory. SQLite admits one write transaction at a time; WAL lets ordinary readers continue during a write. Authentication transitions take a write reservation before reading mutable credential state, preserving atomic invitation consumption, throttling, revocation and grant issuance across instances.
 
-- `V1__catalogue.sql`: the original eight-column tracks schema.
-- `V2__pending_operations.sql`: pending upload metadata and pending deletion IDs.
-- `V3__album_artwork.sql`: fetched artwork assets/provenance and catalogue revisions.
-- `V4__background_artwork.sql`: durable background checks and artwork revision.
-- `V5__accounts_sessions.sql`: accounts, hashed credentials/grants, one-use tokens and login throttling. See [authentication](authentication.md).
+The new Flyway lineage is `api/src/main/resources/db/sqlite/V1__sqlite_catalogue.sql`. It includes tracks and generated browse keys/indexes, pending upload/deletion intents, artwork assets/provenance/revisions/background checks, accounts/sessions/grants/one-use links/throttling, persistent audio generations and storage contract version **1**. Applied scripts must not be edited; add new SQLite migrations. Startup serializes Flyway validation/migration and recovery against other instances using the library-operation lock, before readiness. Flyway clean remains disabled; checksum mismatches are not repaired automatically.
 
-For a fresh catalogue, Flyway applies all five migrations. For an existing PoC catalogue without Flyway history, startup checks that the PUBLIC schema contains only the expected tracks table, with the original column order/types/lengths/nullability and primary key, and no custom defaults, generated columns or additional constraints. It then records baseline version 1 and applies V2–V5. Existing track IDs, metadata edits, timestamps and audio remain intact. Unrecognised legacy schemas fail startup rather than being silently adopted. This does not validate arbitrary manual schema changes after adoption.
+Every JDBC connection registers deterministic browse-key, Unicode lowercase/search and timestamp-ordering functions. This preserves Java's normalized alphabet behaviour, case-insensitive metadata search and timestamp precision. Use the API for online inspection; generic SQLite tools cannot evaluate these application functions unless registered. SQL timestamps are stored as text and parsed as UTC/offset date-times by Java.
 
-Subsequent starts validate migration history/checksums and apply pending versions. Add new versioned scripts for future changes; do not modify applied migrations. Script initialization is disabled (`spring.sql.init.mode=never`); Flyway is the single schema initializer. Flyway clean is disabled and the application never automatically repairs migration history. Failed migrations/checksum mismatches require investigation, not deleting the database or resetting history.
+Overlap is supported for releases sharing the storage contract and compatible API/schema semantics. Future migrations must expand first, preserve old-reader/writer behaviour during overlap and contract only after old instances are gone. Updating a version number does not make an incompatible migration safe. A breaking migration needs a separate transition design. Initial readiness verifies the supported contract after migration.
 
-The default H2 URL uses `WRITE_DELAY=0` so transactions do not intentionally defer flushing writes. Preserve that setting if overriding the JDBC URL. Embedded H2 retains its database lock. A separate `.normal-bias.lock` in the data directory prevents another API process from owning the same files, even when a different JDBC URL is supplied. Startup acquires this lock before migration. Do not delete the lock file while a process is running; the operating system releases ownership when the process exits.
-
-## Recovering operations
-
-The data directory contains:
+## Filesystem and coordination
 
 ```text
 data/
-  .normal-bias.lock
-  catalogue.mv.db
+  catalogue.sqlite
+  catalogue.sqlite-wal / catalogue.sqlite-shm  (when present)
+  .normal-bias-library.lock
   music/
     <sha256>.mp3
     staging/upload-<number>.part
     quarantine/<unique-prefix>-<original-name>
+  artwork/<image hash>.png
+  jobs/
+    uploads/<staging name>.lock
+    inspections/  (shared status/findings, manager and worker locks)
+    artwork/      (bounded lookup snapshots/previews and worker locks)
+    background.worker
 ```
 
-Uploads are first streamed into staging, bounded, parsed and hashed as before. Validated staged bytes are flushed before a pending-upload row records the complete catalogue metadata and staging filename. The audio is then atomically moved into its content-addressed location; insertion of the track and removal of the pending row happen in one H2 transaction. An interrupted prepared upload can therefore be completed after restart whether its audio is still staged or has already moved. Recovery verifies file size and SHA-256 before committing metadata. If neither location contains the expected bytes, startup fails with the operation and evidence retained for manual investigation.
+All instances must run on **one host**, mount the **entire same local library directory**, use the same database, share filesystem locks and use the same OS UID/GID. Container deployments use `/var/lib/normal-bias` and UID/GID 10001. Do not use NFS/network filesystems, separate volumes for lock files, multiple VPS writers or manually mutate stored files while running. Do not delete an active coordination file: unlinking/recreating it would create two independent locks. See [SQLite WAL's same-host restriction](https://www.sqlite.org/wal.html).
 
-Deletion records its pending intent and removes its catalogue row in a single H2 transaction, **before** touching audio. It then removes the audio and finally clears the intent. A database failure leaves both row and audio intact. A file-removal failure leaves the intent for restart; the HTTP request can return 500 even though the row has already been removed. Restart completes committed deletions, including when the audio was already removed. Unexpected non-regular deletion paths or a conflicting catalogue row cause recovery to stop and preserve evidence. This is completion of an authorised deletion, not a trash/undo mechanism.
+There is no lifetime exclusive library owner. A reentrant Java guard plus an OS file lock serializes individual file/metadata mutations, recovery, migration and short inspection snapshots across threads and processes. Upload bodies and full-file inspection hashes run outside that lock. Dedicated upload sidecar leases remain held while bytes arrive and are parsed; startup and inspection skip another live instance's staging file. Dedicated files are necessary because opening/closing an unrelated descriptor for a locked data file can affect process-owned OS locks. Local lease registries also prevent same-JVM probes from disturbing an existing worker lease.
 
-Recovery runs before HTTP service startup, is safe to repeat, and handles pending deletions before prepared uploads. Re-uploading an ID with a pending deletion finishes that deletion before installing new audio. Installing audio or deleting a track with an unresolved pending upload requires restart/recovery first. Re-uploading an existing track also repairs missing/corrupt audio while retaining its edited catalogue metadata; conflicting audio is moved into quarantine.
+Audio requests open their file descriptor while holding the operation lock, then release coordination before streaming. Deletion/replacement cannot invalidate an already-open descriptor on the supported local Unix filesystem. Graceful HTTP shutdown gives those responses time to finish; it does not promise that an unbounded slow stream survives after the configured shutdown deadline. Playback grants and parent credentials live in shared SQLite, so subsequent Range/renewal requests can reach either instance.
 
-Legacy `<sha256>.part` deletion files are no longer blindly removed. If the corresponding track still exists, its destination is absent and its staged bytes match, recovery restores the audio. Other legacy/unknown staging entries are quarantined. Only recognised `upload-<number>.part` fragments with no remaining pending intent are discarded as abandoned request bodies. Legacy orphan MP3s in the music directory are left for inspection rather than automatically catalogued.
+## Operation recovery
 
-Audio, database and directory changes are still not one atomic filesystem/database transaction. Recovery addresses the tested interruption states; it does not guarantee survival of hardware failure, filesystem damage or abrupt power loss. File data is flushed and moves are atomic on the local filesystem, but directory entries are not explicitly fsynced. Normal startup does not hash the entire library; it checks bytes involved in recovery only. Missing or corrupt unrelated audio is reported by online inspection.
+Uploads stream into bounded staging files, are parsed and hashed, then validated bytes are flushed before a pending-upload intent records metadata and staging name. Under the operation lock, audio moves atomically to its content-addressed path; inserting the track and clearing the intent share one SQLite transaction. Startup completes prepared uploads whether bytes remain staged or have already moved, checking size and SHA-256 before committing. Missing or conflicting evidence is preserved and can fail startup.
 
-## Online inspection
+Deletion commits its intent and removes the catalogue row in one SQLite transaction before removing audio, then clears the intent. Database failure leaves audio intact; filesystem failure retains the intent for recovery. A newly starting instance may complete an earlier failed operation under the shared operation lock. Re-uploading existing content retains edited metadata and repairs missing/corrupt audio, quarantining conflicts. Persistent audio generations plus metadata/file identity checks let inspectors detect peer deletion, repair or replacement.
 
-Inspection runs inside the API as a background job. Keep the service running; the upload CLI is unchanged. The former offline `doctor` subcommand and its orphan-quarantine option have been removed.
+Recovery runs before HTTP readiness, processes deletions before prepared uploads and never discards a live upload body. Recognized abandoned fragments are removed after their lease is no longer held. Legacy ambiguous staging names are preserved/quarantined rather than silently catalogued. Audio, database and directory entries are still not one atomic transaction. Recovery covers tested process interruption states; FULL synchronous mode and file forcing do not establish hardware/power-loss or filesystem-damage guarantees. Directory entries are not explicitly fsynced. Ordinary startup does not hash unrelated music; use online inspection.
+
+## Shared online inspection
+
+Inspection is report-only and runs through the API; no offline doctor or repair command exists. Required mode permits owner inspection through advertised actions. Explicit loopback demo mode can use these examples without credentials:
 
 ```sh
-# Start a quick check (default), or a full hash check:
 curl -i -X POST 'http://127.0.0.1:8080/api/inspections?mode=quick'
 curl -i -X POST 'http://127.0.0.1:8080/api/inspections?mode=full'
-# Substitute the inspection ID returned by POST, or follow its Location header:
-curl http://127.0.0.1:8080/api/inspections/INSPECTION_ID
+curl 'http://127.0.0.1:8080/api/inspections/INSPECTION_ID'
 curl 'http://127.0.0.1:8080/api/inspections/INSPECTION_ID/findings?offset=0&limit=50'
 ```
 
-Only one inspection runs at a time. POST returns **202**, a status object and a `Location` header pointing to that run. Another start while it is running returns **409**. Invalid modes return **400**. Status/findings for an unknown or evicted UUID return **404**; malformed UUIDs return **400**. HTTP examples above assume explicit loopback demo mode. Required mode permits only the owner to inspect over HTTPS; the entry point advertises starting an inspection only when idle, otherwise its running status link. See [authentication](authentication.md).
+POST returns **202** and Location; invalid mode returns **400**, another active run **409**. GET returns status or paginated findings (limit 1–200, nonnegative offset); unknown/evicted IDs return **404**, malformed UUID **400**. The API advertises start only while no active scan exists, otherwise its current status action. State transitions are `RUNNING` to `COMPLETED`/`FAILED`.
 
-| Method/path | Response |
-| --- | --- |
-| `POST /api/inspections?mode=quick` | Start a background quick/full scan; 202 with initial status and Location. |
-| `GET /api/inspections/{id}` | One run's state, progress, aggregate counts, timestamps and any failure. |
-| `GET /api/inspections/{id}/findings?offset=0&limit=50` | `{items, offset, limit, total, state}`; limit 1–200, offset nonnegative. |
+Status fields remain `id`, `mode`, `state`, `startedAt`, nullable `completedAt`, `snapshotTracks`, `scannedTracks`, `skippedChangedTracks`, `total`, `counts`, nullable `error`. Finding fields remain `kind`, relative `path`, optional track `id` and `detail`; pages retain `{items, offset, limit, total, state}`. Quick mode checks IDs, file type/existence/size, orphan music, pending operations, staging and quarantine. Full mode also hashes regular files with matching size in bounded buffers. Neither mode follows symlinks or changes stored data.
 
-The run moves from `RUNNING` to `COMPLETED` or `FAILED`. Status contains `id`, `mode`, `state`, `startedAt`, nullable `completedAt`, `snapshotTracks`, `scannedTracks`, `skippedChangedTracks`, `total`, `counts` and nullable `error`. `scannedTracks` counts visited snapshot entries, including changed entries skipped during checking. `total` counts findings, not songs, and `counts` groups findings by kind. A failed scan retains its partial findings and explains the error; it is not a clean result even if its total is zero.
+A shared worker lease admits one scanner for the whole library. Status snapshots are atomically replaced and findings appended under `jobs/inspections`; any instance can serve the latest published status/page. Progress is published roughly every 100 ms and at completion; pages are limited to the finding count in that snapshot. The five latest started runs survive process restarts. A crashed owner's lease is released by the OS; later status/start requests mark its last published run FAILED and preserve its findings. A scan is not silently resumed or reported clean after interruption.
 
-Findings are appended while the job runs. Each page is a consistent copy; its total/state can change until the scan finishes. Once completed, pages remain stable and fetching another page never restarts the scan or rehashes the library. An offset beyond the current end returns empty `items` with the total retained. The five most recently started runs and their findings are kept **in memory**; older IDs are evicted, and restart clears all run history. Shutdown interrupts the worker. Inspection does not create database tables or change migration history.
+Hashing releases the operation lock, keeping the descriptor open. Before publishing a result, the inspector rechecks catalogue metadata, persisted audio generation and file identity/size/modification time under that lock. Changed entries increment `skippedChangedTracks`. Orphan/staging candidates are rechecked against live catalogue/intents and active upload leases. Findings are observations, not a frozen library snapshot; rerun for skipped or newly added tracks. The approximately 13,000-song / 120 GB real collection is not imported or throughput-verified by synthetic tests.
 
-Quick mode examines catalogue IDs, file existence/type/size, orphan MP3s, pending operations, leftover staging and quarantined paths. It does not follow symlinks. Full mode also calculates SHA-256 for regular catalogue files whose size matches; a size mismatch is already a finding. Audio is streamed in 64 KiB buffers, so a full check does not load files into memory. Full checking may read the whole 30 GB collection. A run retains a catalogue snapshot, directory-entry lists and all findings for subsequent paginated retrieval, suitable for the current approximately 14,000-track scope; no large-library memory or real-collection throughput guarantee is claimed.
+Kinds include `MISSING`, `SIZE_MISMATCH`, `HASH_MISMATCH`, `INVALID_ID`, `UNEXPECTED_FILE`, `UNREADABLE`, `ORPHAN`, `PENDING_UPLOAD`, `PENDING_DELETION`, `STAGING_FILE` and `QUARANTINED`. Traversal/database failures produce FAILED with retained published results.
 
-### Inspection alongside uploads and deletions
+## Shared artwork work
 
-A scan starts with a short catalogue snapshot. It checks each row and opens its audio under the same monitor used by catalogue mutations, then releases that monitor before hashing. The API can list, upload, edit and delete while the hash read is in progress. Before reporting the hash result, the scan rechecks catalogue metadata, the track's in-process audio mutation version and file identity/size/modification time. Deletion, replacement or editing during the check increments `skippedChangedTracks` rather than producing a stale corruption report. Re-run inspection to cover skipped entries or songs added after the initial snapshot.
+Normalized artwork bytes and accepted provenance live in SQLite, with atomically published PNG sidecars. Startup reconstructs missing/corrupt sidecars under the operation lock. Acceptance revalidates the metadata/artwork snapshot under that lock and commits associations/revisions/provenance transactionally. Deleting a track cascades its association; shared assets and provenance are retained. Inspection covers audio rather than artwork sidecars.
 
-Orphan candidates are rechecked against the live catalogue and pending operation records under that monitor. Currently active upload staging names are tracked and excluded; pending uploads/deletions are reported only once they are observable outside normal committed operations. No long global lock is held for the full scan. Findings are observations during the run, not a transactionally frozen view of the library: a reported problem can subsequently be fixed by a re-upload. Modifying stored files outside the API while it is running is unsupported.
+Background artwork has one OS-backed worker lease across instances; individual claims recheck due time and metadata revision under the library lock. CHECKING/retry state persists in SQLite, with the existing 15-minute crash-retry lease. Provider I/O never holds the library-operation lock. Metadata-only matching, retry/backoff and embedded-artwork preference are unchanged.
 
-Kinds include `MISSING`, `SIZE_MISMATCH`, `HASH_MISMATCH`, `INVALID_ID`, `UNEXPECTED_FILE`, `UNREADABLE`, `ORPHAN`, `PENDING_UPLOAD`, `PENDING_DELETION`, `STAGING_FILE` and `QUARANTINED`. Findings record a relative path, optional track ID and explanation. A directory/database traversal failure marks the run `FAILED` rather than silently omitting unchecked storage.
+Explicit lookup snapshots, candidates and previews are server-side files shared across instances, with per-job operation guards, one lookup worker lease, 15-minute expiry and a 20-snapshot bound. Preview on one instance can be accepted on another; stale/concurrent acceptance still returns conflict. Interrupted lookup ownership is reported FAILED rather than fabricating a result. Worker/lock files are not music and must not be removed while live. Derived embedded-artwork caches remain bounded per instance; source MP3s are immutable/content-addressed.
 
-Inspection is report-only: it never moves, deletes, imports or rewrites music or catalogue metadata. There is no online quarantine/repair endpoint in this change. Existing startup recovery may still preserve conflicting/ambiguous files in quarantine; re-uploading the same MP3 still repairs missing/corrupt audio while retaining catalogue edits. Backup/restore remains deferred to deployment. If recovery prevents the API from starting, inspect the startup error and preserved files manually; no offline inspection executable remains.
+## Verification and deployment
 
-## Verification
-
-Run `mvn clean verify` using Java 21. Tests use temporary file-backed H2 and synthetic audio only. They cover fresh/legacy migrations, checksum rejection, durable operation replay, preservation on failure and duplicate repair. Online checks cover quick/full detection, HTTP run lifecycle/failure/retention, paginated findings across 14,000 rows, active-upload exclusion and deterministic concurrent hashing with deletion/re-upload or audio repair. See [verification.md](verification.md) for actual results and remaining gaps.
-
-## Album artwork storage (V3) — 2026-11-20
-
-V3 adds track metadata/artwork revisions and separate `artwork_assets`, `album_selections`, `album_members` tables. Accepted image bytes are a durable recovery source in H2; the API atomically materializes normalized PNG files under the separate `artwork/` directory before committing associations/revisions/provenance in one transaction. Startup reconstructs missing or corrupt artwork files before serving requests. A failed or stale acceptance preserves the last committed associations; unfinished acceptance is not silently replayed as approval. Lookup jobs expire and must be restarted. Audio upload/deletion intents retain their existing recovery semantics; no offline inspection/repair command is added.
-
-Deleting a track cascades its artwork association but never deletes a shared asset or selection provenance. Unreferenced assets and selection evidence remain retained until a later explicit cleanup policy. Online audio inspection still scans `music/`; it does not validate artwork sidecars. Backup/restore remains deferred. See [album artwork](album-artwork.md) for the API, recovery limits and original-byte guarantees.
-
-
-## Background artwork work — 2026-11-20
-
-Flyway V4 adds `artwork_checks` and `artwork_version` without changing music/storage-operation records or applied migration scripts. Per-track metadata revisions, attempt counts, states and retry times persist across restarts; deleting a track cascades its check. A 15-minute `CHECKING` lease recovers unfinished work after process failure. The worker performs bounded metadata-only matching separately from uploads, catalogue requests, streaming and inspection. Matching results use the V3 recoverable asset/provenance publication path and revalidate catalogue/artwork revisions before committing. The global cover revision increments in the same transaction as committed associations. No source audio/tags are changed. See the [artwork guide](album-artwork.md) for retry/selection policy and opt-out configuration.
+Run `mvn clean verify` with Java 21. All API storage/authentication/artwork/inspection fixtures use SQLite; no H2 support remains. Tests cover schema/checksum checks, operation replay/evidence preservation, 14,000-row browsing/inspection, authentication/grants, concurrent hashing/mutation, live uploads during peer startup, shared jobs and stream descriptors. The container overlap check runs separate processes sharing one volume. See [verification](verification.md) for actual commands/results and [deployment preparation](deployment.md) for image and handover checks. Backups must preserve a consistent database plus music/artwork/evidence/shared job state; restore rehearsal remains a deployment prerequisite.

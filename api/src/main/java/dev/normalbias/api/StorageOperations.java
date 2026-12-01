@@ -16,6 +16,7 @@ import java.util.*;
 @Service
 @DependsOnDatabaseInitialization
 public class StorageOperations {
+    private final StorageDirectory directory;
     private final JdbcTemplate db;
     private final TransactionTemplate transaction;
     private final Path music;
@@ -23,6 +24,7 @@ public class StorageOperations {
     private final Path quarantine;
 
     public StorageOperations(JdbcTemplate db, PlatformTransactionManager manager, StorageDirectory directory) throws IOException {
+        this.directory = directory;
         this.db = db;
         transaction = new TransactionTemplate(manager);
         music = subdirectory(directory.root().resolve("music"));
@@ -36,32 +38,63 @@ public class StorageOperations {
         return Files.createDirectories(path);
     }
 
+    LibraryLock coordinate() { return directory.coordinate(); }
+    private static final Set<Path> LOCAL_UPLOADS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static Path uploadLease(Path file) {
+        return file.getParent().getParent().getParent().resolve("jobs/uploads").resolve(file.getFileName()+".lock");
+    }
+    static FileChannel beginUploadLease(Path file) throws IOException {
+        Path lease = uploadLease(file);
+        Files.createDirectories(lease.getParent());
+        if (Files.isSymbolicLink(lease)) throw new IOException("Upload lease must not be a symlink");
+        var channel = FileChannel.open(lease, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        try { channel.lock(); LOCAL_UPLOADS.add(lease); return channel; }
+        catch (IOException | RuntimeException failure) { channel.close(); throw failure; }
+    }
+    static void endUploadLease(Path file, FileChannel channel) throws IOException {
+        try { channel.close(); } finally { LOCAL_UPLOADS.remove(uploadLease(file)); }
+        Files.deleteIfExists(uploadLease(file));
+    }
+    static boolean active(Path file) {
+        Path lease = uploadLease(file);
+        if (LOCAL_UPLOADS.contains(lease)) return true;
+        if (!Files.exists(lease)) return false;
+        try (var channel = FileChannel.open(lease, StandardOpenOption.WRITE)) {
+            try (var lock = channel.tryLock()) { return lock == null; }
+            catch (java.nio.channels.OverlappingFileLockException inThisJvm) { return true; }
+        } catch (java.nio.file.NoSuchFileException removed) { return false; }
+        catch (IOException failure) { throw new UncheckedIOException(failure); }
+    }
     Path staging() { return staging; }
     Path path(String id) { requireId(id); return music.resolve(id + ".mp3"); }
 
     void install(Track track, Path temp) throws IOException {
-        finishDeletion(track.id());
-        if (db.queryForObject("SELECT COUNT(*) FROM pending_uploads WHERE id = ?", Integer.class, track.id()) != 0) {
-            throw new IOException("Upload recovery pending; restart the API or use online inspection");
+        try (var coordination = coordinate()) {
+            finishDeletion(track.id());
+            if (db.queryForObject("SELECT COUNT(*) FROM pending_uploads WHERE id = ?", Integer.class, track.id()) != 0) {
+                throw new IOException("Upload recovery pending; restart the API or use online inspection");
+            }
+            // Flush validated bytes before recording an intent that promises they can be recovered.
+            try (var file = FileChannel.open(temp, StandardOpenOption.WRITE)) { file.force(true); }
+            db.update("INSERT INTO pending_uploads VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", track.id(), track.filename(),
+                    track.title(), track.artist(), track.album(), track.durationMs(), track.sizeBytes(), track.createdAt(),
+                    temp.getFileName().toString());
+            finishUpload(track, temp.getFileName().toString());
         }
-        // Flush validated bytes before recording an intent that promises they can be recovered.
-        try (var file = FileChannel.open(temp, StandardOpenOption.WRITE)) { file.force(true); }
-        db.update("INSERT INTO pending_uploads VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", track.id(), track.filename(),
-                track.title(), track.artist(), track.album(), track.durationMs(), track.sizeBytes(), track.createdAt(),
-                temp.getFileName().toString());
-        finishUpload(track, temp.getFileName().toString());
     }
 
     void delete(Track track) throws IOException {
-        if (db.queryForObject("SELECT COUNT(*) FROM pending_uploads WHERE id = ?", Integer.class, track.id()) != 0) {
-            throw new IOException("Upload recovery pending; restart the API or use online inspection");
+        try (var coordination = coordinate()) {
+            if (db.queryForObject("SELECT COUNT(*) FROM pending_uploads WHERE id = ?", Integer.class, track.id()) != 0) {
+                throw new IOException("Upload recovery pending; restart the API or use online inspection");
+            }
+            transaction.executeWithoutResult(status -> {
+                db.update("INSERT INTO pending_deletions VALUES (?)", track.id());
+                db.update("DELETE FROM tracks WHERE id = ?", track.id());
+            });
+            // Only committed deletion intents permit removal of audio. Database failure leaves it untouched.
+            finishDeletion(track.id());
         }
-        transaction.executeWithoutResult(status -> {
-            db.update("INSERT INTO pending_deletions VALUES (?)", track.id());
-            db.update("DELETE FROM tracks WHERE id = ?", track.id());
-        });
-        // Only committed deletion intents permit removal of audio. Database failure leaves it untouched.
-        finishDeletion(track.id());
     }
 
     private void finishDeletion(String id) throws IOException {
@@ -98,24 +131,27 @@ public class StorageOperations {
     }
 
     void recover() throws IOException {
-        for (String id : db.queryForList("SELECT id FROM pending_deletions ORDER BY id", String.class)) finishDeletion(id);
-        var uploads = db.query("SELECT *, 'embedded' AS artwork_revision FROM pending_uploads ORDER BY id", (r, n) ->
-                new PendingUpload(TrackStore.ROW.mapRow(r, n), r.getString("staging_name")));
-        for (var upload : uploads) finishUpload(upload.track(), upload.name());
+        try (var coordination = coordinate()) {
+            for (String id : db.queryForList("SELECT id FROM pending_deletions ORDER BY id", String.class)) finishDeletion(id);
+            var uploads = db.query("SELECT *, 'embedded' AS artwork_revision FROM pending_uploads ORDER BY id", (r, n) ->
+                    new PendingUpload(TrackStore.ROW.mapRow(r, n), r.getString("staging_name")));
+            for (var upload : uploads) finishUpload(upload.track(), upload.name());
 
-        // Recover legacy deletion staging before discarding known, uncommitted upload fragments.
-        try (var files = Files.list(staging)) {
-            for (Path file : files.sorted().toList()) {
-                String name = file.getFileName().toString();
-                if (name.matches("[a-f0-9]{64}\\.part")) {
-                    String id = name.substring(0, 64);
-                    var tracks = db.query("SELECT * FROM tracks WHERE id = ?", TrackStore.ROW, id);
-                    if (!tracks.isEmpty() && !Files.exists(path(id), LinkOption.NOFOLLOW_LINKS) && matches(file, tracks.getFirst())) {
-                        Files.move(file, path(id), StandardCopyOption.ATOMIC_MOVE);
+            // Recover legacy deletion staging before discarding known, uncommitted upload fragments.
+            try (var files = Files.list(staging)) {
+                for (Path file : files.sorted().toList()) {
+                    String name = file.getFileName().toString();
+                    if (active(file)) continue;
+                    if (name.matches("[a-f0-9]{64}\\.part")) {
+                        String id = name.substring(0, 64);
+                        var tracks = db.query("SELECT * FROM tracks WHERE id = ?", TrackStore.ROW, id);
+                        if (!tracks.isEmpty() && !Files.exists(path(id), LinkOption.NOFOLLOW_LINKS) && matches(file, tracks.getFirst())) {
+                            Files.move(file, path(id), StandardCopyOption.ATOMIC_MOVE);
+                        } else quarantine(file);
+                    } else if (name.matches("upload-[0-9]+\\.part") && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                        Files.delete(file); // No remaining intent references this abandoned request body.
                     } else quarantine(file);
-                } else if (name.matches("upload-[0-9]+\\.part") && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                    Files.delete(file); // No remaining intent references this abandoned request body.
-                } else quarantine(file);
+                }
             }
         }
     }

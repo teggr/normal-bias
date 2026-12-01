@@ -31,7 +31,7 @@ class ApiIntegrationTest {
     @DynamicPropertySource static void properties(DynamicPropertyRegistry r) {
         r.add("normalbias.data-dir", () -> DATA.toString());
         r.add("normalbias.max-upload-bytes", () -> "1048576");
-        r.add("spring.datasource.url", () -> "jdbc:h2:file:" + DATA.resolve("catalogue"));
+        r.add("spring.datasource.url", () -> "jdbc:sqlite:" + DATA.resolve("catalogue.sqlite"));
     }
     @LocalServerPort int port;
     @Autowired ObjectMapper json;
