@@ -104,6 +104,7 @@ Start with the [local API/CLI guide](docs/local-poc.md) and [web client guide](d
 - [Five-minute project presentation and live demo outline](docs/project-demo.md)
 - [Project brief, agreed constraints and open decisions](docs/project-brief.md)
 - [Canonical application design reference](DESIGN.md)
+- [Normal Bias app icons and brand asset guide](branding/icons/README.md)
 - [Authentication and local administration](docs/authentication.md)
 - [Album artwork](docs/album-artwork.md)
 - [Storage migrations, recovery and online inspection](docs/storage-reliability.md)

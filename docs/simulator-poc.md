@@ -60,3 +60,8 @@ The managed Linux desktop used for verification had no physical sound output. A 
 See [verification.md](verification.md) for test results, recording checks and outstanding device work.
 
 The disposable synthetic demo helper explicitly disables automatic external artwork lookup (`--normalbias.artwork.background-enabled=false`). Ordinary retained-library service launches enable it by default; the mocked-provider browser fixture tests automatic filling independently.
+
+
+### Mac keyboard entry in Xcode Device Hub
+
+When testing the native iPhone simulator in Device Hub, enable **Capture Keyboard** (keyboard icon in the top toolbar) before typing with the Mac keyboard. Off means host keystrokes are not forwarded to the simulated device. Click the input to activate its native editor. Holding Escape cancels capture; re-enable it before continuing. This host setting is separate from endpoint readiness, which must still enable the credential fields.
