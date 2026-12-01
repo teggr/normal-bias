@@ -1,5 +1,9 @@
 # Normal Bias: project brief and constraints
 
+## SQLite deployment review publication — 2026-12-01
+
+Robin requested a PR for the deployment-preparation and SQLite-overlap increment. Published implementation commit `7c1c3ec` on `codex/sqlite-deployment-overlap`, based on main `04bbb4e`, in [PR #31](https://github.com/teggr/normal-bias/pull/31). The PR includes the deploy4j skill/configuration, API/web container, SQLite-only storage/coordination, tests and documentation. Personal music, SQLite libraries, credentials and generated runtimes remain ignored. Prior build/container evidence and the local SQLite service checkpoint remain as recorded; publication does not merge, deploy or restart services.
+
 ## Local SQLite service with Uploads music — authorised 2026-12-01
 
 Robin requested loading the service locally with the Uploads music. A separate current-source required-auth SQLite service is running at **http://127.0.0.1:19546/**, using ignored `data/sqlite-uploads-20261201/` and a retained runtime/web copy under `client/target/sqlite-uploads-service/`. All 24 Oasis/Roxy Music MP3s were imported through the authenticated Java uploader; source and imported SHA-256 values match. Owner/listener credentials are in an owner-only ignored local file, not repository documentation. The import credential and verification session were revoked. The browser is open on the reachable-service sign-in page; no personal playback or device update was performed. Existing HTTPS19544 service/library remains unchanged. This explicitly authorises this separate local service/import, not deployment or migration of the retained H2 service.
