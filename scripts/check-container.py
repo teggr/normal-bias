@@ -24,6 +24,11 @@ def engine(*command, input=None):
                           capture_output=True, check=True).stdout.strip()
 
 
+def container_origin():
+    port = engine('port', name, '8080/tcp').splitlines()[0].rsplit(':', 1)[1]
+    return 'http://127.0.0.1:' + port
+
+
 def request(path, method='GET', body=None, headers=None):
     req = urllib.request.Request(origin + path, data=body, method=method, headers=headers or {})
     try:
@@ -51,8 +56,7 @@ try:
     engine('run', '-d', '--name', name, '-p', '127.0.0.1::8080',
            '-v', volume + ':/var/lib/normal-bias',
            '-e', 'NORMALBIAS_ARTWORK_BACKGROUND_ENABLED=false', args.image)
-    port = engine('port', name, '8080/tcp').splitlines()[0].rsplit(':', 1)[1]
-    origin = 'http://127.0.0.1:' + port
+    origin = container_origin()
     ready()
     assert engine('exec', name, 'id', '-u') == '10001'
     assert request('/up', 'HEAD') == (200, b'')
@@ -85,6 +89,7 @@ try:
     assert request(audio_link, headers={'Range': 'bytes=0-31'}) == (206, tone[:32])
     engine('stop', '--time', '60', name)
     engine('start', name)
+    origin = container_origin()
     ready()
     # The same durable session, catalogue and immutable audio survive restart.
     status, body = request('/api/tracks', headers=bearer)
