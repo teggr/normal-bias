@@ -22,6 +22,8 @@ The initial `python scripts/check-container.py --image teggr/normal-bias:0.1.0` 
 
 After tagging the release, advanced both Maven reactors and version-pinned demo/test paths to `0.1.1-SNAPSHOT`. In Linux, `mvn -B -ntp -DskipTests package` on an LF archive with the new POMs overlaid produced the expected API and CLI filenames; Maven also reported the new client-common version. Syntax checks passed for the 18 changed JavaScript tests, four Python tests and five shell helpers. The first shell syntax check failed on Windows checkout CRLF; checking LF-normalized input passed. Browser/native test flows were not rerun for these path-only changes.
 
+With explicit confirmation, `git push --atomic --set-upstream origin HEAD:refs/heads/teggr-prepare-tailnet-release refs/tags/v0.1.0:refs/tags/v0.1.0` published the branch at snapshot commit `0686023` and the annotated release tag. `git ls-remote` confirmed that the tag resolves to release source `b433218`. This did not deploy or merge the branch.
+
 ## Tailnet release preparation — 2026-12-01
 
 Reviewed the two referenced Articulate/Storybook sessions and their current repository proxy configurations. Parsed all three YAML files with Python/PyYAML: shared Traefik image, options, DNS-01 arguments and secret names match both references, except that Normal Bias requires the operator to provide the existing ACME email; the intended router and `/data` bind mount are present. `deploy4j version` reported 0.0.6. `deploy4j config -c <workspace>/config/deploy.yml --version test` in an isolated session directory with dummy secrets resolved the expected host, `ubuntu`, strict host-key checking, image tag and volume. This rendering does not verify live routing or credentials.
