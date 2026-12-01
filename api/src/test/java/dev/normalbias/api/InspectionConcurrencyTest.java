@@ -97,6 +97,50 @@ class InspectionConcurrencyTest {
         }
     }
 
+    @Test void terminalStatusAndLeaseReleaseAreCoordinatedAcrossInstances() throws Exception {
+        for (boolean fail : List.of(false, true)) {
+            try (var fixture = new Fixture(root.resolve(fail ? "failed" : "completed"))) {
+                var entered = new CountDownLatch(1);
+                var release = new CountDownLatch(1);
+                var leaving = new CountDownLatch(1);
+                var inspector = new StorageInspector(fixture.db, fixture.store, fixture.directory) {
+                    @Override void inspect(boolean full, Observer observer) throws IOException {
+                        entered.countDown();
+                        try {
+                            if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Test did not release inspector");
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt(); throw new InterruptedIOException();
+                        }
+                        leaving.countDown();
+                        if (fail) throw new IOException("Expected failure");
+                    }
+                };
+                var owner = new InspectionService(inspector);
+                var peer = new InspectionService(inspector);
+                try {
+                    var started = owner.start("quick");
+                    assertTrue(entered.await(5, TimeUnit.SECONDS));
+                    Path jobs = fixture.directory.root().resolve("jobs/inspections");
+                    try (var manager = new LibraryLock(jobs.resolve("manager.lock"))) {
+                        release.countDown();
+                        assertTrue(leaving.await(5, TimeUnit.SECONDS));
+                        Thread.sleep(500);
+                        var published = SharedJobs.read(jobs.resolve(started.id() + ".json"), InspectionService.Status.class);
+                        assertEquals("RUNNING", published.state());
+                        assertNull(SharedJobs.claim(jobs.resolve("worker.lock")));
+                    }
+                    var terminal = await(peer, started.id());
+                    assertEquals(fail ? "FAILED" : "COMPLETED", terminal.state());
+                    assertEquals(fail ? "Expected failure" : null, terminal.error());
+                    var next = peer.start("quick");
+                    assertEquals(fail ? "FAILED" : "COMPLETED", await(peer, next.id()).state());
+                } finally {
+                    release.countDown(); owner.close(); peer.close();
+                }
+            }
+        }
+    }
+
     @Test void offlineSubcommandIsNoLongerSupported() {
         assertThrows(IllegalArgumentException.class, () -> NormalBiasApplication.main(new String[]{"doctor", root.toString()}));
     }

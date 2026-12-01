@@ -55,8 +55,14 @@ public class InspectionService {
                 }
                 worker.submit(() -> {
                     try (lease) {
-                        try { inspector.inspect(mode.equals("full"), run); run.finish("COMPLETED", null); }
-                        catch (Exception e) { run.finish("FAILED", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()); }
+                        String state = "COMPLETED", error = null;
+                        try { inspector.inspect(mode.equals("full"), run); }
+                        catch (Exception e) {
+                            state = "FAILED"; error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                        }
+                        try (var completionCoordination = manager(); lease) {
+                            run.finish(state, error);
+                        }
                     } catch (IOException e) { throw new UncheckedIOException(e); }
                 });
                 return run.status();
