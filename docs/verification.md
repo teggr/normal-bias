@@ -1,5 +1,17 @@
 # Verification record
 
+## First image release preparation — 2026-12-01
+
+Robin selected release `0.1.0`, requested the local Storybook release workflow through Docker Hub (including `latest`), and authorised committing the pending changes. Robin chose to retain the current deployment configuration and the deletion of the secrets example. The previous section's strict-SSH/readiness configuration check describes the earlier state, not the current configuration; the deployment guide records the resulting safety gaps. No deployment or Git push was authorised.
+
+## Tailnet release preparation — 2026-12-01
+
+Reviewed the two referenced Articulate/Storybook sessions and their current repository proxy configurations. Parsed all three YAML files with Python/PyYAML: shared Traefik image, options, DNS-01 arguments and secret names match both references, except that Normal Bias requires the operator to provide the existing ACME email; the intended router and `/data` bind mount are present. `deploy4j version` reported 0.0.6. `deploy4j config -c <workspace>/config/deploy.yml --version test` in an isolated session directory with dummy secrets resolved the expected host, `ubuntu`, strict host-key checking, image tag and volume. This rendering does not verify live routing or credentials.
+
+On Windows, Java 21 `bash scripts/prepare-container.sh` failed in the CLI tests: symlink privilege, POSIX file permissions and locked temporary-file cleanup. The API and web build did not run in that attempt. An isolated Linux Docker `maven:3.9-eclipse-temurin-21` environment then ran `bash scripts/prepare-container.sh` on an LF `git -c core.autocrlf=false archive HEAD` of the unchanged application source: **PASS**, 5 CLI, 95 API and 49 client tests, including browser-bundle staging. Python 3 and unzip were installed inside that disposable build container only. Two earlier archive attempts with CRLF shell scripts failed before the build; the LF archive corrected that. An additional isolated Linux `mvn -B -ntp -pl api -am -Dtest=DatabaseConfigurationTest -Dsurefire.failIfNoSpecifiedTests=false test` passed both SQLite configuration tests. The build container was removed with its staged artifacts; no image was built or pushed and neither container acceptance script was run in this task.
+
+`git diff --check` passed. Reviewed the README, deployment guide, deploy4j provenance and project brief. Host `/data` ownership, isolation and local-filesystem semantics, Docker Hub access, DNS, shared-proxy/firewall behaviour, TLS/cookies, deployment, backup/restore and physical clients remain unverified. No VPS, running service, personal music or DNS was changed.
+
 ## Presentation PR preparation — 2026-11-27
 
 Publication: committed the reviewed slides/progress as `d4e465f`, pushed `codex/project-demo-slides` and opened [PR #29](https://github.com/teggr/normal-bias/pull/29) against main. A documentation-only follow-up records the PR. The checks below remain the relevant results; publication did not rerun the app or alter the phone/service.

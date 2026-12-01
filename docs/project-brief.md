@@ -1,5 +1,13 @@
 # Normal Bias: project brief and constraints
 
+## Tailnet release preparation — 2026-12-01
+
+Robin requested adapting the release and shared-proxy deployment setup from Articulate and Storybook Uploader. The intended origin is `https://music.rebelcraft.dev`; local operators build and push `teggr/normal-bias` images to Docker Hub. The deploy4j template targets the referenced host and its shared Traefik/Porkbun DNS-01 setup. Robin selected one host mount, `/data`, for the whole managed SQLite library; there is no separate import-source mount. Existing SQLite/locking requirements still require local filesystem semantics, not an SMB/NFS database. The image already supports this bind mount as UID/GID 10001, subject to host permissions.
+
+This is preparation only: no image publication, deployment, DNS change or shared-proxy restart was performed. Host `/data` availability and isolation, firewall/tailnet access, DNS, registry image and host acceptance remain unverified. TLS terminates at the shared proxy while application HTTP mode retains non-Secure browser cookies and loopback uploader compatibility; a trusted-proxy/secure-cookie design and backup/restore rehearsal remain deployment-readiness gates. See [deployment](deployment.md) and [verification](verification.md).
+
+Before the first image release, Robin chose to retain the revised deployment configuration: strict SSH host-key checking is disabled, and the explicit deploy4j readiness, retry and Docker stop-timeout settings have been removed. These are additional deployment-readiness gaps, not evidence that overlap or SSH identity is safe. The removed secrets example is not restored.
+
 ## SQLite deployment review publication — 2026-12-01
 
 Robin requested a PR for the deployment-preparation and SQLite-overlap increment. Published implementation commit `7c1c3ec` on `codex/sqlite-deployment-overlap`, based on main `04bbb4e`, in [PR #31](https://github.com/teggr/normal-bias/pull/31). The PR includes the deploy4j skill/configuration, API/web container, SQLite-only storage/coordination, tests and documentation. Personal music, SQLite libraries, credentials and generated runtimes remain ignored. Prior build/container evidence and the local SQLite service checkpoint remain as recorded; publication does not merge, deploy or restart services.

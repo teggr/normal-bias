@@ -3,7 +3,8 @@ set -euo pipefail
 client_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 mvn -f "$client_dir/pom.xml" -B -ntp package \
     -Dcodename1.platform=javascript -Dcodename1.buildTarget=local-javascript "$@"
-bundle="$client_dir/common/target/client-common-0.1.0-SNAPSHOT.zip"
+version=$(mvn -q -f "$client_dir/common/pom.xml" help:evaluate -Dexpression=project.version -DforceStdout)
+bundle="$client_dir/common/target/client-common-$version.zip"
 # Replace only this generated output, so old worker/assets cannot survive a rebuild.
 rm -rf -- "$client_dir/target/web"
 mkdir -p "$client_dir/target/web"
