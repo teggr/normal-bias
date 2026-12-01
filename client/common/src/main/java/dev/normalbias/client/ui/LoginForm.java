@@ -18,6 +18,8 @@ public final class LoginForm extends Form {
     private boolean busy;
     private boolean checking, verified, advanceAfterCheck;
     private java.util.Timer debounce;
+    private final LoginKeyboard keyboard = com.codename1.system.NativeLookup.create(LoginKeyboard.class);
+    private java.util.Timer keyboardCommands;
 
     public LoginForm(String origin, String browserOrigin, String developmentOrigin, Submit submit,
                      java.util.function.Consumer<String> check, java.util.function.Consumer<String> useLink) {
@@ -29,7 +31,7 @@ public final class LoginForm extends Form {
         address.setName("Service address"); address.setMaxSize(300); address.setUIID("ConnectionField");
         username = new TextField("", "Username", 24, TextField.NON_PREDICTIVE);
         username.setName("Username"); username.setMaxSize(64); username.setUIID("ConnectionField");
-        password = new TextField("", "Password", 24, TextField.PASSWORD);
+        password = new PasswordField("Password", 24);
         password.setName("Password"); password.setMaxSize(256); password.setUIID("ConnectionField");
         address.setAccessibilityText("Service address"); address.getSemantics().setLabel("Service address");
         username.setAccessibilityText("Username"); username.getSemantics().setLabel("Username");
@@ -55,18 +57,28 @@ public final class LoginForm extends Form {
         address.addActionListener(event -> { if (!verified && !checking) scheduleCheck(); });
         Component[] order = {address, username, password, login, retry, redeem};
         for (int i = 0; i < order.length; i++) order[i].setPreferredTabIndex(i + 1);
-        address.setDoneListener(event -> {
-            advanceAfterCheck = true;
-            address.stopEditing(() -> { if (verified) focusAfterCheck(); else checkNow(); });
-        });
-        username.setDoneListener(event -> username.stopEditing(() -> {
-            if (password.isEnabled()) { password.requestFocus(); password.startEditingAsync(); }
-        }));
-        password.setDoneListener(event -> password.stopEditing(login::requestFocus));
+        address.putClientProperty("nextButton", Boolean.TRUE);
+        username.putClientProperty("nextButton", Boolean.TRUE);
+        password.putClientProperty("doneButton", Boolean.TRUE);
+        com.codename1.ui.events.FocusListener keyboardFocus = new com.codename1.ui.events.FocusListener() {
+            @Override public void focusGained(Component component) { refreshKeyboard(component); }
+            @Override public void focusLost(Component component) { }
+        };
+        for (TextField field : new TextField[]{address, username, password}) field.addFocusListener(keyboardFocus);
+        if ("ios".equals(CN.getPlatformName())) {
+            address.setDoneListener(event -> {
+                advanceAfterCheck = true;
+                address.stopEditing(() -> { if (verified) focusAfterCheck(); else checkNow(); });
+            });
+            username.setDoneListener(event -> username.stopEditing(() -> {
+                if (password.isEnabled()) { password.requestFocus(); password.startEditingAsync(); }
+            }));
+            password.setDoneListener(event -> password.stopEditing(login::requestFocus));
+        }
         connectionBadge.setFocusable(false);
         badge(FontImage.MATERIAL_MORE_HORIZ, "Service not checked", "ConnectionBadge");
         Container endpoint = BorderLayout.center(address).add(BorderLayout.EAST, connectionBadge);
-        Container content = BoxLayout.encloseY(new RecordMark(), new Label("Normal Bias", "Brand"),
+        Container content = BoxLayout.encloseY(new LoginMark(), new Label("Normal Bias", "Brand"),
                 new Label("Your music, wherever you are", "NowTitle"),
                 new Label("Service address", "ConnectionCaption"), endpoint, message, serviceHint,
                 new Label("Username", "ConnectionCaption"), username,
@@ -85,6 +97,7 @@ public final class LoginForm extends Form {
         fit.run();
         addSizeChangedListener(event -> { fit.run(); revalidate(); });
         retry.setHidden(true); retry.setVisible(false);
+        addShowListener(event -> refreshKeyboard(getFocused()));
         updateActions();
     }
 
@@ -117,6 +130,15 @@ public final class LoginForm extends Form {
         password.setNextFocusUp(username); password.setNextFocusDown(login);
         login.setNextFocusUp(password); login.setNextFocusDown(retry.isVisible() ? retry : redeem);
         retry.setNextFocusUp(login.isEnabled() ? login : address); retry.setNextFocusDown(redeem);
+        // Native editors and desktop traversal may follow horizontal rather than vertical links.
+        address.setNextFocusRight(address.getNextFocusDown());
+        username.setNextFocusLeft(address); username.setNextFocusRight(password);
+        password.setNextFocusLeft(username); password.setNextFocusRight(login);
+        login.setNextFocusLeft(password); login.setNextFocusRight(login.getNextFocusDown());
+        retry.setNextFocusLeft(retry.getNextFocusUp()); retry.setNextFocusRight(redeem);
+        redeem.setNextFocusLeft(retry.isVisible() && retry.isEnabled() ? retry : login);
+        redeem.setNextFocusUp(redeem.getNextFocusLeft());
+        refreshKeyboard(getFocused());
         serviceHint.setText(remote ? "Open this service’s Normal Bias page to sign in there." : browserOrigin != null ? "Service address comes from this page." : "The last connected service is saved on this device.");
         revalidate();
     }
@@ -187,23 +209,69 @@ public final class LoginForm extends Form {
     }
     @Override protected void deinitialize() {
         if (debounce != null) debounce.cancel();
+        LoginKeyboardEvents.listen(null);
+        if (keyboardCommands != null) { keyboardCommands.cancel(); keyboardCommands = null; }
+        if (keyboard != null && keyboard.isSupported()) keyboard.configure(false, false, false);
         super.deinitialize();
     }
 
-    /** Small original record emblem; the established player remains untouched. */
-    private static final class RecordMark extends Component {
-        RecordMark() { setUIID("ConnectionMark"); setFocusable(false); }
+    @Override protected void initComponent() {
+        super.initComponent();
+        LoginKeyboardEvents.listen(this::moveFromKeyboard);
+        if (!"ios".equals(CN.getPlatformName()) && keyboard != null && keyboard.isSupported()) {
+            keyboardCommands = CN.setInterval(50, () -> {
+                if (CN.getCurrentForm() != this) return;
+                int command = keyboard.takeCommand();
+                if (command != 0) moveFromKeyboard(command);
+            });
+        }
+        refreshKeyboard(getFocused());
+    }
+
+    private void refreshKeyboard(Component field) {
+        if (keyboard != null && keyboard.isSupported()) {
+            keyboard.configure(CN.getCurrentForm() == this,
+                    field == username || field == password,
+                    field == address || field == username && password.isEnabled());
+        }
+    }
+
+    private void moveFromKeyboard(int direction) {
+        if (CN.getCurrentForm() != this || busy) return;
+        Component focused = findCurrentlyEditingComponent();
+        if (focused == null) focused = getFocused();
+        final Component current = focused;
+        if (!(current instanceof TextField)) return;
+        if (direction == 0) {
+            ((TextField) current).stopEditing(login::requestFocus);
+        } else if (direction > 0 && current == address) {
+            advanceAfterCheck = true;
+            address.stopEditing(() -> { if (verified) focusAfterCheck(); else checkNow(); });
+        } else {
+            Component target = direction < 0 ? (current == password ? username : current == username ? address : null)
+                    : current == username ? password : direction == 1 ? login : null;
+            if (target == null || !target.isEnabled() || target.isHidden()) return;
+            ((TextField) current).stopEditing(() -> {
+                target.requestFocus();
+                if (target instanceof TextField) ((TextField) target).startEditingAsync();
+            });
+        }
+    }
+
+    /** The approved detailed cassette identity, with the existing form spacing. */
+    private static final class LoginMark extends Component {
+        private final Image image;
+        LoginMark() {
+            setUIID("ConnectionMark"); setFocusable(false);
+            try { image = Image.createImage("/normal-bias-login.png"); }
+            catch (java.io.IOException missing) { throw new IllegalStateException("Missing login brand asset", missing); }
+        }
         @Override protected com.codename1.ui.geom.Dimension calcPreferredSize() {
             return new com.codename1.ui.geom.Dimension(CN.convertToPixels(16), CN.convertToPixels(20));
         }
         @Override public void paint(Graphics g) {
-            g.setAntiAliased(true);
             int size = CN.convertToPixels(14), x = getX(), y = getY() + CN.convertToPixels(3);
-            g.setColor(0x141414); g.fillArc(x, y, size, size, 0, 360);
-            g.setColor(0x3d3d3d);
-            for (int i = 1; i <= 3; i++) { int inset = size * i / 10; g.drawArc(x + inset, y + inset, size - inset * 2, size - inset * 2, 0, 360); }
-            g.setColor(0xeac23f); g.fillArc(x + size * 3 / 8, y + size * 3 / 8, size / 4, size / 4, 0, 360);
-            g.setColor(0x202124); g.fillArc(x + size * 15 / 32, y + size * 15 / 32, Math.max(2, size / 16), Math.max(2, size / 16), 0, 360);
+            g.drawImage(image, x, y, size, size);
         }
     }
 }

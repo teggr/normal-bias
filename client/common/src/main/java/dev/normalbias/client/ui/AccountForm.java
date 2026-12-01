@@ -83,7 +83,8 @@ public final class AccountForm extends Form {
         return true;
     }
     private static TextField field(String name, boolean secret) {
-        TextField field = new TextField("", name, 24, secret ? TextField.PASSWORD : TextField.NON_PREDICTIVE);
+        TextField field = secret ? new PasswordField(name, 24)
+                : new TextField("", name, 24, TextField.NON_PREDICTIVE);
         field.setName(name); field.setMaxSize(secret ? 256 : 64); return field;
     }
 }

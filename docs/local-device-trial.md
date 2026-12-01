@@ -1,5 +1,9 @@
 # Local device trial plan
 
+## Branded local iOS builds — 2026-12-01
+
+The pinned native builder requires exactly 512×512 pixels at `client/common/icon.png`; the brand exporter supplies that compatibility input while retaining 1024px masters. After local source generation, `build-ios-trial.sh` invokes `prepare-ios-icons.py` to copy and validate the approved 18-slot iOS catalog into the generated project. Small slots remain upright and larger detailed slots retain the tilt. This post-generation step runs even when Maven reuses generated sources, and supports isolated client copies beneath this repository. See the [brand guide](../branding/icons/README.md) and dated verification for simulator results. It does not configure signing, install a physical app or submit a store build.
+
 ## Same-library private-Wi-Fi phone refresh — 2026-11-27
 
 Robin requested a latest-source phone install and explicitly chose authenticated HTTP over private Wi-Fi. The retained service is `https://127.0.0.1:19544`; the historical ports 18445/18447 are no longer running. A temporary phone-facing bridge at `http://192.168.1.38:19545` forwards native API requests to that same HTTPS service with its certificate verified. It preserves the existing catalogue, credentials, sessions and scoped playback grants and leaves simulator connections unchanged. It binds only the literal private address, not a wildcard/public interface. Both Mac and phone must remain on the same reachable private network and the Mac/service/bridge must stay running.
