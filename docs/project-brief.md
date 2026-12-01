@@ -1,5 +1,13 @@
 # Normal Bias: project brief and constraints
 
+## Root container runtime — authorised 2026-12-01
+
+For the requested `0.1.1` release and deployment, Robin chose to run the application container as root, like Storybook, rather than change host `/data` ownership. This permits writing the root-owned bind mount but reduces container isolation and creates root-owned library files; do not treat it as equivalent to the earlier non-root image. Mixed-UID overlap or rollback requires a separate permissions plan. The single-host local-filesystem and shared-lock constraints remain unchanged.
+
+## First host deployment investigation — 2026-12-01
+
+Robin reported deploying the `0.1.0` container and receiving a browser certificate error. Read-only host inspection found the Normal Bias container restarting because its `/data` bind mount was root-owned and not writable by UID 10001. Traefik filtered the unhealthy container and served its self-signed default certificate; its ACME store contained no certificate for `music.rebelcraft.dev`. The shared Traefik already has the Porkbun DNS-01 recursive-check settings used for Storybook. No host configuration, permissions, container or proxy was changed during this investigation; issuance and deployment acceptance remain open. See [verification](verification.md).
+
 ## First image release — 2026-12-01
 
 Released `teggr/normal-bias:0.1.0` and `latest` to Docker Hub for `linux/amd64`, both at digest `sha256:882071ac2cc0f42688744c88d7df3f601210c94293e09175d535003189203541`, from release source `b4332185cbb88f35e973c6b7b5cedd8156876b59`. Both Maven reactors move to `0.1.1-SNAPSHOT` for subsequent development. Local image and shared-volume checks passed with synthetic data; no deployment or actual host/share acceptance was performed. The deployment-readiness gaps below remain open.

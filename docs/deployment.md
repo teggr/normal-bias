@@ -38,7 +38,7 @@ docker push teggr/normal-bias:VERSION
 
 Replace `VERSION` with a unique, immutable release/build identifier, and use the same tag with deploy4j. Build from the intended committed source, record that commit and image digest for rollback, and never overwrite a released tag. The root and client are separate Maven reactors and currently both use `0.1.1-SNAPSHOT`; an image tag does not automatically change their Maven versions. The helper runs `mvn -B -ntp clean verify`, then `./client/build-web.sh` with headless AWT and stages `api.jar`, `uploader.jar` and the prepared web bundle in ignored `target/container/`. The root reactor remains API/CLI-only; ordinary Maven builds do not require Docker. The Docker context allowlist sends only these staged artifacts and the Dockerfile, excluding credentials, personal media, databases and native build outputs. Re-run the helper after any source change so API/web versions stay together. The check commands use disposable synthetic data; only push after they pass. Log in interactively or via a protected token, not a password in shell history. No GitHub Actions release, registry push or deployment happens automatically.
 
-The image uses `eclipse-temurin:21-jre-jammy`, installs curl for deploy4j's checks, and runs as UID/GID **10001:10001**. It serves the generated client and API on port **8080**, with static resources at `/app/web/` and durable data at `/var/lib/normal-bias`. `SERVER_ADDRESS=0.0.0.0` applies inside the container only; local Java defaults remain loopback. The uploader is `/app/uploader.jar`. The image supports a host bind mount; it does not itself configure a network file share or grant host-directory permissions.
+Starting with the `0.1.1` release, the image uses `eclipse-temurin:21-jre-jammy`, installs curl for deploy4j's checks, and runs as **root (UID/GID 0:0)**, as Robin selected for the root-owned host bind mount. This reduces container isolation and creates root-owned library files. The earlier `0.1.0` image used UID/GID 10001. The image serves the generated client and API on port **8080**, with static resources at `/app/web/` and durable data at `/var/lib/normal-bias`. `SERVER_ADDRESS=0.0.0.0` applies inside the container only; local Java defaults remain loopback. The uploader is `/app/uploader.jar`. The image supports a host bind mount; it does not itself configure a network file share or alter host-directory ownership.
 
 Podman is also suitable for the local check:
 
@@ -47,7 +47,7 @@ podman build --format docker -t localhost/normal-bias:VERSION .
 python3 scripts/check-container.py --engine podman --image localhost/normal-bias:VERSION
 ```
 
-The check creates/removes its own container and volume, publishes a random loopback-only port, and uses only the committed synthetic MP3 fixture. It checks web bytes, non-root operation, anonymous readiness, catalogue denial, local admin bootstrap, authenticated upload, track-scoped Range and persistence across a stop/start. It does not deploy, push, or touch retained services. Match the image architecture to the VPS; a local arm64 test does not establish an amd64 build.
+The check creates/removes its own container and root-owned mode-755 volume, publishes a random loopback-only port, and uses only the committed synthetic MP3 fixture. It checks web bytes, root runtime and data access, anonymous readiness, catalogue denial, local admin bootstrap, authenticated upload, track-scoped Range and persistence across a stop/start. It does not deploy, push, or touch retained services. Match the image architecture to the VPS; a local arm64 test does not establish an amd64 build.
 
 ## Runtime and health contract
 
@@ -81,10 +81,10 @@ The shared reference configuration publishes proxy ports on all interfaces, not 
 The single prepared bind mount is host `/data` to `/var/lib/normal-bias` in the container. It holds the database **and** the managed music; there is no separate `/library` mount. On the host, verify `/data` is a dedicated, empty, local filesystem directory for Normal Bias before first start, and provision enough durable disk for the roughly 120 GB collection plus database, artwork, staging, quarantine and backups. Only if it does not already exist:
 
 ```sh
-sudo install -d -m 0700 -o 10001 -g 10001 /data
+sudo install -d -m 0700 -o 0 -g 0 /data
 ```
 
-If `/data` already exists, inspect its contents, ownership, permissions and filesystem first; do not change ownership or overwrite another service's files. A bind mount hides image ownership, so the intended directory must be writable by UID/GID 10001. Keep SQLite/WAL/SHM files, audio, artwork, shared jobs, migration evidence and quarantine together. Mount the entire same **local** directory on both instances with the same UID/GID; SQLite WAL and locks are not supported on an SMB/NFS/network share. Never mount only the database or MP3 subdirectory or remove coordination files. Host backup operators need appropriate privileged access.
+If `/data` already exists, inspect its contents, ownership, permissions and filesystem first; do not change ownership or overwrite another service's files. A bind mount hides image ownership. The root runtime can write a root-owned directory, but must only use the dedicated Normal Bias directory. Keep SQLite/WAL/SHM files, audio, artwork, shared jobs, migration evidence and quarantine together. Mount the entire same **local** directory on both instances with the same UID/GID; SQLite WAL and locks are not supported on an SMB/NFS/network share. Never mount only the database or MP3 subdirectory or remove coordination files. Host backup operators need appropriate privileged access.
 
 SQLite WAL plus operation/worker locks support deploy4j's **start replacement → wait healthy → switch/drain → stop old** sequence on one VPS. Do not run `app stop` before normal deploys. H2 support and conversion have been removed: use a fresh SQLite library. Existing retained services are outside this preparation task. Startup refuses a directory with recognised existing library files but no `catalogue.sqlite`; this is not a general empty-directory check. Choose a fresh deployment data directory and import through the authenticated API.
 
@@ -94,7 +94,7 @@ deploy4j setup --version VERSION     # First installation only; assess shared Tr
 deploy4j deploy --version VERSION    # Subsequent compatible updates
 ```
 
-Allow two application containers in memory/disk capacity during overlap. Keep schema/API changes backwards compatible while both run: contract version 1 is checked before readiness, migrations/recovery serialize with current file operations, and shared sessions/grants remain valid. Never deploy a breaking migration as an ordinary rolling update. Rollback likewise requires schema/API compatibility; an older image is not a database rollback.
+Allow two application containers in memory/disk capacity during overlap. Keep schema/API changes backwards compatible while both run: contract version 1 is checked before readiness, migrations/recovery serialize with current file operations, and shared sessions/grants remain valid. Never deploy a breaking migration as an ordinary rolling update. Do not overlap root `0.1.1` with a live UID-10001 `0.1.0` instance or roll back to it without a separate, safely planned library-permissions transition; root-created locks and data may be inaccessible to the older image. Rollback also requires schema/API compatibility; an older image is not a database rollback.
 
 `SERVER_SHUTDOWN=graceful` and Spring's 30-second drain support old-request completion. The current configuration does not set the earlier explicit Docker stop timeout; verify the effective timeout before deployment. Existing audio descriptors remain open while the old process drains. A stream slower than the shutdown deadline may require a reconnect/renewal by the client. Do not run concurrent deployment operators/jobs. A failed new startup must leave the old instance serving; inspect preserved evidence rather than deleting locks or forcing its shutdown.
 
@@ -112,7 +112,7 @@ Backup/restore implementation and a restore rehearsal remain required before ent
 
 ## Local administration inside the container
 
-After identifying the active container on the VPS, use `docker exec` as its default UID 10001. Run the API's admin command **inside the existing container** so it shares the owner-only Unix socket in `/tmp` and the canonical data path. Do not start a second container/JVM server as an admin workaround.
+After identifying the active container on the VPS, use `docker exec` as its default root user. Run the API's admin command **inside the existing container** so it shares the owner-only Unix socket in `/tmp` and the canonical data path. Do not start a second container/JVM server as an admin workaround.
 
 ```sh
 docker exec -it CONTAINER java -jar /app/api.jar admin bootstrap owner --data-dir=/var/lib/normal-bias

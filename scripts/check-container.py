@@ -53,12 +53,15 @@ def ready():
 
 try:
     engine('volume', 'create', volume)
+    engine('run', '--rm', '--user', '0:0', '--entrypoint', 'sh',
+           '-v', volume + ':/var/lib/normal-bias', args.image, '-c',
+           'chown 0:0 /var/lib/normal-bias && chmod 0755 /var/lib/normal-bias')
     engine('run', '-d', '--name', name, '-p', '127.0.0.1::8080',
            '-v', volume + ':/var/lib/normal-bias',
            '-e', 'NORMALBIAS_ARTWORK_BACKGROUND_ENABLED=false', args.image)
     origin = container_origin()
     ready()
-    assert engine('exec', name, 'id', '-u') == '10001'
+    assert engine('exec', name, 'id', '-u') == '0'
     assert request('/up', 'HEAD') == (200, b'')
     assert request('/api/tracks')[0] == 401
     for asset in ['index.html', 'login-keyboard.js', 'worker.js']:
@@ -96,7 +99,7 @@ try:
     assert status == 200
     assert json.loads(body)['total'] == 1
     assert request(audio_link, headers={'Range': 'bytes=32-63'}) == (206, tone[32:64])
-    print('PASS: non-root runtime, web assets, readiness, auth, admin socket, upload, scoped Range and restart persistence')
+    print('PASS: root-owned data volume, web assets, readiness, auth, admin socket, upload, scoped Range and restart persistence')
 finally:
     subprocess.run([args.engine, 'rm', '-f', name], capture_output=True)
     subprocess.run([args.engine, 'volume', 'rm', volume], capture_output=True)

@@ -1,5 +1,15 @@
 # Verification record
 
+## Root runtime preparation — 2026-12-01
+
+Robin selected running the container as root, like Storybook, and requested release and deployment of `0.1.1`. Changed the image runtime to UID/GID `0:0` without changing host directory ownership. Built a disposable local `linux/amd64` image using the new Dockerfile and previously staged `0.1.0` application artifacts; `python scripts/check-container.py --image normal-bias-root-runtime-check:local` passed against a disposable root-owned mode-755 volume, including authenticated upload and restart persistence. This is a runtime regression check, not the `0.1.1` release build or deployment. Root reduces container isolation, and the previous UID-10001 image requires a permissions plan before rollback or mixed-identity overlap.
+
+## First host deployment investigation — 2026-12-01
+
+Robin reported deploying `0.1.0` and a Chrome `ERR_CERT_AUTHORITY_INVALID`. Read-only DNS and TLS checks resolved `music.rebelcraft.dev` to the configured tailnet host and found Traefik's self-signed default certificate, not a certificate for that hostname. Traefik logs reported serving the default certificate and filtering the Normal Bias container as unhealthy or non-running; no hostname-specific ACME error appeared in the inspected three-hour log window. A read-only count of the ACME store showed no stored certificate for `music.rebelcraft.dev`; no private certificate data was printed.
+
+The deployed `normal-bias-web-0.1.0` was restarting with `AccessDeniedException` for `/var/lib/normal-bias/.normal-bias-library.lock`. Docker inspection showed UID/GID `10001:10001` and `/data` bound to `/var/lib/normal-bias`; host `/data` was root-owned, mode `755`, empty at the time checked, on ext4. Active Traefik arguments show Porkbun DNS-01 and the recursive propagation settings used in the prior Storybook fix. Once the dedicated data directory is safely writable, check container health, ACME issuance and the served certificate again; successful DNS validation is not yet established. No permissions, container, shared proxy, DNS or service were changed in this investigation.
+
 ## First image release preparation — 2026-12-01
 
 Robin selected release `0.1.0`, requested the local Storybook release workflow through Docker Hub (including `latest`), and authorised committing the pending changes. Robin chose to retain the current deployment configuration and the deletion of the secrets example. The previous section's strict-SSH/readiness configuration check describes the earlier state, not the current configuration; the deployment guide records the resulting safety gaps. No deployment or Git push was authorised.
