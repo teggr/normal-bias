@@ -10,7 +10,7 @@ async function audio(){return page.locator('audio').evaluateAll(es=>es.map(e=>({
 function event(name){events.push({name,at:Date.now()/1000})}
 (async()=>{
  fs.mkdirSync(out,{recursive:true});const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p))})}),origin='http://127.0.0.1:'+port;
- const log=fs.openSync(path.join(work,'api.log'),'w');server=spawn('java',['-jar',path.join(root,'api/target/normal-bias-api-0.1.1-SNAPSHOT.jar'),'--server.port='+port,'--normalbias.auth.mode=demo','--normalbias.artwork.background-enabled=false','--normalbias.data-dir='+path.join(work,'data'),'--spring.web.resources.static-locations=file:'+path.join(root,'client/target/web/')],{stdio:['ignore',log,log]});
+ const log=fs.openSync(path.join(work,'api.log'),'w');server=spawn('java',['-jar',path.join(root,'api/target/normal-bias-api-0.1.2-SNAPSHOT.jar'),'--server.port='+port,'--normalbias.auth.mode=demo','--normalbias.artwork.background-enabled=false','--normalbias.data-dir='+path.join(work,'data'),'--spring.web.resources.static-locations=file:'+path.join(root,'client/target/web/')],{stdio:['ignore',log,log]});
  await until(async()=>{try{return(await fetch(origin+'/api/tracks')).ok}catch{return false}},'API');
  const trackIds={};for(const [i,title] of ['Morning Circuit','Evening Signal','Amber Relay','Quiet Orbit'].entries()){
   const file=path.join(work,i+'.mp3');assert.equal(spawnSync('ffmpeg',['-v','error','-f','lavfi','-i',`aevalsrc=0.10*sin(2*PI*${220+i*55}*t)+0.06*sin(2*PI*330*t)+0.04*sin(2*PI*440*t):s=44100:d=90`,'-c:a','libmp3lame','-metadata','title='+title,'-metadata','artist=Normal Bias synthetic trial','-metadata','album=Player detail sessions',file]).status,0);

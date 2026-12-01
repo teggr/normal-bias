@@ -81,7 +81,7 @@ async function login(page){await fill(page,'Username',fixture.username);await fi
   await page.unroute('**/api');check('duplicate Retry presses start only one discovery request');
   const data=fs.mkdtempSync(path.join(fixtureDir,'connection-secondary-'));
   const log=fs.openSync(path.join(output,'second-api.log'),'w');
-  second=spawn('java',['-jar',path.join(root,'api/target/normal-bias-api-0.1.1-SNAPSHOT.jar'),'--spring.config.additional-location=file:'+path.join(fixtureDir,'server.properties'),'--server.port='+secondary.port,'--normalbias.data-dir='+data],{stdio:['ignore',log,log]});
+  second=spawn('java',['-jar',path.join(root,'api/target/normal-bias-api-0.1.2-SNAPSHOT.jar'),'--spring.config.additional-location=file:'+path.join(fixtureDir,'server.properties'),'--server.port='+secondary.port,'--normalbias.data-dir='+data],{stdio:['ignore',log,log]});
   for(let i=0;i<150;i++){if(fs.readFileSync(path.join(output,'second-api.log'),'utf8').includes('Started NormalBiasApplication'))break;if(second.exitCode!==null)throw Error('Secondary service exited');await wait(100)}
   await fill(page,'Username','must-not-transfer');await fill(page,'Password','must-not-transfer');
   await fill(page,'Service address',secondary.origin);

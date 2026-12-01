@@ -1,5 +1,11 @@
 # Normal Bias: project brief and constraints
 
+## Release 0.1.1 and first deployment — 2026-12-01
+
+Published `teggr/normal-bias:0.1.1` and `latest` for `linux/amd64`, both at digest `sha256:05f189d56b603e34d218cdd443c6722f70e6c3c9aafaf8fd4e2cf5a03ada312b`, from release source `8781e4f891b1715649ee4472b6a8179687710b0a`. Robin deployed it using deploy4j; the root container is healthy on the dedicated local `/data` bind mount. Robin explicitly chose to retain root-owned host `/data` mode 755, accepting that other local users may read library data. The old UID-10001 container was stopped; a rollback needs a separate permissions transition.
+
+Traefik discovered the healthy router and started Porkbun DNS-01, but was still serving its default certificate while waiting for propagation at the time checked. Public DNS-over-HTTPS resolvers returned a TXT answer, whereas DNS queries from the host to the configured resolvers returned NXDOMAIN; the cause is not yet established. Trusted HTTPS, actual user login/import and the remaining production-readiness gaps are not verified. Both reactors advance to `0.1.2-SNAPSHOT`. See [deployment](deployment.md) and [verification](verification.md).
+
 ## Root container runtime — authorised 2026-12-01
 
 For the requested `0.1.1` release and deployment, Robin chose to run the application container as root, like Storybook, rather than change host `/data` ownership. This permits writing the root-owned bind mount but reduces container isolation and creates root-owned library files; do not treat it as equivalent to the earlier non-root image. Mixed-UID overlap or rollback requires a separate permissions plan. The single-host local-filesystem and shared-lock constraints remain unchanged.
