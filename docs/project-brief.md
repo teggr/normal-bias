@@ -1,5 +1,9 @@
 # Normal Bias: project brief and constraints
 
+## First image release — 2026-12-01
+
+Released `teggr/normal-bias:0.1.0` and `latest` to Docker Hub for `linux/amd64`, both at digest `sha256:882071ac2cc0f42688744c88d7df3f601210c94293e09175d535003189203541`, from release source `b4332185cbb88f35e973c6b7b5cedd8156876b59`. Both Maven reactors move to `0.1.1-SNAPSHOT` for subsequent development. Local image and shared-volume checks passed with synthetic data; no deployment or actual host/share acceptance was performed. The deployment-readiness gaps below remain open.
+
 ## Tailnet release preparation — 2026-12-01
 
 Robin requested adapting the release and shared-proxy deployment setup from Articulate and Storybook Uploader. The intended origin is `https://music.rebelcraft.dev`; local operators build and push `teggr/normal-bias` images to Docker Hub. The deploy4j template targets the referenced host and its shared Traefik/Porkbun DNS-01 setup. Robin selected one host mount, `/data`, for the whole managed SQLite library; there is no separate import-source mount. Existing SQLite/locking requirements still require local filesystem semantics, not an SMB/NFS database. The image already supports this bind mount as UID/GID 10001, subject to host permissions.

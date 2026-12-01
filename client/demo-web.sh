@@ -85,7 +85,7 @@ if [[ -z "$music_dir" ]]; then
     done
 fi
 origin="http://127.0.0.1:$port"
-java -jar "$repo_dir/api/target/normal-bias-api-0.1.0-SNAPSHOT.jar" \
+java -jar "$repo_dir/api/target/normal-bias-api-0.1.1-SNAPSHOT.jar" \
     --server.address=127.0.0.1 --server.port="$port" --normalbias.auth.mode=demo \
     --normalbias.data-dir="$work_dir/data" --normalbias.artwork.background-enabled=false \
     --spring.web.resources.static-locations="file:$client_dir/target/web/" > "$work_dir/api.log" 2>&1 &
@@ -101,6 +101,6 @@ for ((attempt=0; attempt<120; attempt++)); do
     sleep 0.5
 done
 if [[ "$ready" != true ]]; then cat "$work_dir/api.log" >&2; exit 1; fi
-java -jar "$repo_dir/cli/target/normal-bias-cli-0.1.0-SNAPSHOT.jar" "$music_dir" "$origin"
+java -jar "$repo_dir/cli/target/normal-bias-cli-0.1.1-SNAPSHOT.jar" "$music_dir" "$origin"
 printf '\nNormal Bias is ready: %s/\nNo sign-in needed.\nTemporary library: %s\nKeep this terminal open. Ctrl-C stops the demo and deletes its imported copies; source music is preserved.\n' "$origin" "$work_dir"
 wait "$api_pid"

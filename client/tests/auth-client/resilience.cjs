@@ -28,7 +28,7 @@ async function login(p){
   await p.getByRole('button',{name:'Play Morning Circuit',exact:true}).waitFor();checks.push('offline bootstrap retains cookie and reconnects without password');
   await click(p,'Play Morning Circuit');await until(()=>p.locator('audio').evaluateAll(es=>es.some(e=>!e.paused)),'playback before revocation');
   const id=await p.evaluate(async()=>((await(await fetch('/api')).json()).session.id));
-  const admin=spawnSync('java',['-jar',path.resolve(__dirname,'../../../api/target/normal-bias-api-0.1.0-SNAPSHOT.jar'),'admin','revoke',id,'--data-dir='+path.join(out,'data')],{encoding:'utf8'});assert.equal(admin.status,0,'fixture session revoked');
+  const admin=spawnSync('java',['-jar',path.resolve(__dirname,'../../../api/target/normal-bias-api-0.1.1-SNAPSHOT.jar'),'admin','revoke',id,'--data-dir='+path.join(out,'data')],{encoding:'utf8'});assert.equal(admin.status,0,'fixture session revoked');
   await click(p,'Albums');await p.getByRole('button',{name:'Sign in',exact:true}).waitFor();assert.equal(await p.locator('audio').count(),0);checks.push('real server revocation produces 401, stops audio and returns to login');
   await login(p);assert.equal(await p.locator('audio').count(),0);await click(p,'Now Playing');await click(p,'Queue');assert.ok(await p.getByText('0 tracks',{exact:true}).count());await click(p,'Library');checks.push('reauthentication starts with empty queue and no autoplay');
   await click(p,'Sign out');await p.getByRole('button',{name:'Sign in',exact:true}).waitFor();fs.writeFileSync(path.join(out,'resilience-result.json'),JSON.stringify({checks},null,2));console.log(JSON.stringify({checks},null,2));

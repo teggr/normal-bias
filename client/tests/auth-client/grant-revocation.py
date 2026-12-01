@@ -33,7 +33,7 @@ track=tracks['items'][0];action=link(track,'playback-grant','POST')
 status,grant=request(action,'POST',token=token);assert status==200
 audio=link(grant,'audio','GET')
 before,_=request(audio,headers={'Range':'bytes=0-1023'});assert before==206
-command=subprocess.run(['java','-jar',str(root/'api/target/normal-bias-api-0.1.0-SNAPSHOT.jar'),'admin','revoke',session['session']['id'],'--data-dir='+str(out/'data')],capture_output=True,text=True,check=True)
+command=subprocess.run(['java','-jar',str(root/'api/target/normal-bias-api-0.1.1-SNAPSHOT.jar'),'admin','revoke',session['session']['id'],'--data-dir='+str(out/'data')],capture_output=True,text=True,check=True)
 after,_=request(audio,headers={'Range':'bytes=1024-2047'});assert after==401
 head,_=request(audio,'HEAD');assert head==401
 renewal,_=request(action,'POST',token=token);assert renewal==401

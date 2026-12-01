@@ -16,7 +16,7 @@ normalbias.data-dir=/ABSOLUTE/PRIVATE/PATH/library
 spring.web.resources.static-locations=file:/ABSOLUTE/PATH/client/target/web/
 ```
 
-Replace the example bind with the host's actual Tailscale IPv4 address. Build API/web assets using the usual Java 21 commands, then start with `java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar --spring.config.additional-location=file:/PRIVATE/PATH/server.properties`. On tailnet clients open `http://TAILSCALE_IPV4:8080` or the host's MagicDNS name at that port. Keep exposure confined to the intended tailnet with its access policy; this setting does not install/configure Tailscale or validate VPN membership. The existing loopback bind remains the default when no address is configured. [Tailscale encrypts node-to-node traffic](https://tailscale.com/docs/how-to/set-up-https-certificates); HTTP itself provides no encryption outside that tunnel.
+Replace the example bind with the host's actual Tailscale IPv4 address. Build API/web assets using the usual Java 21 commands, then start with `java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar --spring.config.additional-location=file:/PRIVATE/PATH/server.properties`. On tailnet clients open `http://TAILSCALE_IPV4:8080` or the host's MagicDNS name at that port. Keep exposure confined to the intended tailnet with its access policy; this setting does not install/configure Tailscale or validate VPN membership. The existing loopback bind remains the default when no address is configured. [Tailscale encrypts node-to-node traffic](https://tailscale.com/docs/how-to/set-up-https-certificates); HTTP itself provides no encryption outside that tunnel.
 
 HTTP mode uses persistent `NormalBias-Session` and `NormalBias-Csrf` cookies (HttpOnly, SameSite=Lax, Path=/, without Secure). HTTPS enforcement uses the existing Secure `__Host-NormalBias-*` names. Changing the flag switches cookie namespaces, requiring a fresh browser sign-in; inactive cookies do not authenticate the other mode. Native bearer credentials remain origin-scoped in secure storage. Browser API/audio remain same-origin. HTTP on a tailnet hostname is not a browser secure context, so service-worker/PWA installation and offline-shell behaviour are not promised; normal browser listening is the initial route.
 
@@ -65,7 +65,7 @@ keytool -genkeypair -alias normalbias -keyalg RSA -keysize 2048 \
   -dname CN=localhost -ext SAN=dns:localhost,ip:127.0.0.1 -validity 2
 keytool -exportcert -rfc -alias normalbias \
   -keystore /PRIVATE/PATH/development.p12 -file /PRIVATE/PATH/development.crt
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar \
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar \
   --spring.config.additional-location=file:/PRIVATE/PATH/server.properties
 ```
 
@@ -76,16 +76,16 @@ Trust the exported public certificate explicitly in test clients, for example `c
 Start the API first, then run commands against the **same data directory** from another terminal:
 
 ```sh
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin bootstrap owner --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin invite --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin users --data-dir=/PRIVATE/PATH/library --offset=0 --limit=50
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin sessions listener --data-dir=/PRIVATE/PATH/library --offset=0 --limit=50
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin revoke SESSION_ID --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin revoke-link LINK_ID --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin reset listener --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin disable listener --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin enable listener --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin recover-owner owner --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin bootstrap owner --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin invite --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin users --data-dir=/PRIVATE/PATH/library --offset=0 --limit=50
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin sessions listener --data-dir=/PRIVATE/PATH/library --offset=0 --limit=50
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin revoke SESSION_ID --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin revoke-link LINK_ID --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin reset listener --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin disable listener --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin enable listener --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin recover-owner owner --data-dir=/PRIVATE/PATH/library
 ```
 
 Bootstrap/recovery prompt for password and confirmation. Non-interactive callers may use `--password-stdin` with a protected input stream; passwords are never positional arguments. Bootstrap refuses to create a second owner. Usernames are case-insensitive, normalized to lowercase, and consist of 3–64 ASCII letters/digits/dots/underscores/hyphens, starting with a letter or digit. Passwords require 12–256 Java string characters with at least 12 code points, supporting Unicode without bcrypt truncation; there is no arbitrary composition rule. They use versioned PBKDF2-HMAC-SHA256 hashes, 16-byte random salts and 600,000 iterations, through Spring Security PasswordEncoder.
@@ -95,9 +95,9 @@ Commands connect to an owner-only Unix socket under `/tmp/normalbias-admin-<cano
 Invitation/reset commands return a one-time secret, link ID, kind and expiry **once**. Treat that output as a credential and share it only with the intended listener. Invitations last **24 hours**; password resets last **one hour**. A replacement reset consumes previous resets for the same account. `revoke-link` consumes a link by its non-secret ID. The shared client provides inspection and completion screens. Add `--app-origin=https://HOST:PORT` to `admin invite` or `admin reset USERNAME` to receive an additive `shareLink` field alongside the existing token/ID/kind/expiry fields. The supplied value must be a bare HTTP or HTTPS origin (no trailing slash, path, userinfo, query or fragment). It is an explicit operator choice, never inferred from a request or persisted as server policy. Existing commands without the option keep their output contract.
 
 ```sh
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin invite \
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin invite \
   --data-dir=/PRIVATE/PATH/library --app-origin=https://HOST:PORT
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin reset listener \
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin reset listener \
   --data-dir=/PRIVATE/PATH/library --app-origin=https://HOST:PORT
 ```
 
@@ -143,9 +143,9 @@ Track representations advertise `self`, `artwork`, `playback-grant`, and owner-o
 Create a separately revocable upload credential for the owner; write it directly to a new owner-only file so it need not appear on screen or in process arguments:
 
 ```sh
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar admin upload-token owner \
+java -jar api/target/normal-bias-api-0.1.1-SNAPSHOT.jar admin upload-token owner \
   --data-dir=/PRIVATE/PATH/library --token-out=/PRIVATE/PATH/upload.token
-java -jar cli/target/normal-bias-cli-0.1.0-SNAPSHOT.jar /PATH/TO/MUSIC \
+java -jar cli/target/normal-bias-cli-0.1.1-SNAPSHOT.jar /PATH/TO/MUSIC \
   https://127.0.0.1:8443 --token-file=/PRIVATE/PATH/upload.token
 ```
 
