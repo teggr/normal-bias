@@ -16,6 +16,6 @@ public class StorageConfiguration {
     @Bean
     FlywayMigrationStrategy migrationStrategy(StorageDirectory directory) {
         // Acquiring ownership must precede migrations as well as file recovery.
-        return SchemaMigrations::migrate;
+        return flyway -> { try (var ignored = directory.coordinate()) { SchemaMigrations.migrate(flyway); } };
     }
 }

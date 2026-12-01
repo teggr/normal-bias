@@ -1,5 +1,29 @@
 # Normal Bias: project brief and constraints
 
+## SQLite deployment review publication — 2026-12-01
+
+Robin requested a PR for the deployment-preparation and SQLite-overlap increment. Published implementation commit `7c1c3ec` on `codex/sqlite-deployment-overlap`, based on main `04bbb4e`, in [PR #31](https://github.com/teggr/normal-bias/pull/31). The PR includes the deploy4j skill/configuration, API/web container, SQLite-only storage/coordination, tests and documentation. Personal music, SQLite libraries, credentials and generated runtimes remain ignored. Prior build/container evidence and the local SQLite service checkpoint remain as recorded; publication does not merge, deploy or restart services.
+
+## Local SQLite service with Uploads music — authorised 2026-12-01
+
+Robin requested loading the service locally with the Uploads music. A separate current-source required-auth SQLite service is running at **http://127.0.0.1:19546/**, using ignored `data/sqlite-uploads-20261201/` and a retained runtime/web copy under `client/target/sqlite-uploads-service/`. All 24 Oasis/Roxy Music MP3s were imported through the authenticated Java uploader; source and imported SHA-256 values match. Owner/listener credentials are in an owner-only ignored local file, not repository documentation. The import credential and verification session were revoked. The browser is open on the reachable-service sign-in page; no personal playback or device update was performed. Existing HTTPS19544 service/library remains unchanged. This explicitly authorises this separate local service/import, not deployment or migration of the retained H2 service.
+
+## SQLite and overlapping deployment instances — authorised 2026-12-01
+
+Robin selected SQLite and authorised replacing lifetime library ownership/process-local coordination so deploy4j can start a healthy replacement before stopping the previous instance. Robin subsequently explicitly excluded H2 backwards compatibility: remove its dependency, migration lineage, conversion tooling and compatibility branches. The service now starts a fresh SQLite catalogue; existing retained H2 services/data are untouched and are not migrated or restarted by this work. This supersedes the H2 constraint and the initial deployment-blocker checkpoint below.
+
+SQLite WAL, FULL synchronous mode, foreign keys, a bounded busy timeout and immediate write transactions share accounts/sessions/grants/catalogue on one host. Short OS-backed library-operation locks serialize migrations/recovery and file/metadata mutations. Dedicated upload leases prevent another instance's startup/inspection from treating a live body as abandoned. Persisted audio generations support cross-instance inspection revalidation; open media descriptors drain after the library lock is released. Background artwork has a shared worker lease, and inspection/artwork lookup snapshots are shared server-side files so status requests can move between instances. Admin sockets are instance-specific and owner-only.
+
+Deployment remains one VPS with one shared local data volume, not network-filesystem or multi-host SQLite. Only backwards-compatible schema/API changes can overlap; storage contract version 1 and Flyway checks guard startup. Future breaking migrations require a separate transition design. Session-local queues and client/media architecture are unchanged. The deployment/SQLite storage guides and verification record describe actual local checks and remaining VPS/tailnet acceptance. No deployment, registry push, retained-service change, physical-device update or full-library import is included.
+
+## Deployment configuration preparation — initial checkpoint 2026-12-01
+
+Robin requested preparation for deployment from another machine: vendor the deploy4j skill from the AI toolkit, run `deploy4j init`, supply a working configuration/secrets example and package API/web in a Docker container using Articulate and Yorkshire Golf as references. Actual deployment, VPS/Tailscale provisioning, registry push, retained-service changes and full-library import are not authorised by this preparation.
+
+The repository vendors the pinned toolkit skill with provenance/discovery link and prepares deploy4j 0.0.6 configuration. A build helper verifies the existing Java 21 API/CLI and separate pinned CN1 browser reactor, then stages a single non-root API/web image with the uploader included. The existing API serves the generated client from the same origin. Required authentication remains enabled; an additive anonymous empty `/up` checks database readiness. Local Java loopback defaults and browser/media/UI behaviour are unchanged.
+
+The deployment template retains the approved one-VPS H2/local-storage and Tailscale HTTP direction, defaults to a non-resolving target and loopback-only proxy publication, and requires a selected tailnet address on the future deployment machine. Durable storage mounts the complete data directory; admin commands run inside the live container through its Unix socket. Robin subsequently confirmed deploy4j's zero-downtime overlap is required: the new instance must become healthy before the old one stops. The initial stop-first workaround is withdrawn. H2 and the application's exclusive library ownership/process-local coordination currently block this requirement; the prepared configuration is not deployment-ready. At this initial checkpoint database/storage architecture was open; Robin subsequently selected SQLite and excluded H2 compatibility, as recorded above. Backup/restore setup/rehearsal, actual VPS orchestration, tailnet/device acceptance and full-collection capacity remain open. [Deployment guide](deployment.md) records build/run/maintenance commands and required host preparation; [verification](verification.md) records actual checks and limitations.
+
 ## Login branding and keyboard navigation — authorised 2026-12-01
 
 Robin requested publishing this increment as a pull request on 2026-12-01. It includes the selected cassette family, login identity/navigation, focused password-hint correction and operating/verification documentation. Merge and deployment are separate.
@@ -85,7 +109,7 @@ The listening targets are desktop web, mobile and eventually CarPlay. Following 
 - **Eventual deployment:** deploy4j to a VPS. Deployment is deferred and is not part of the initial PoC.
 - **Eventual API hosting:** a running service on the VPS, **not a serverless API**. The initial PoC is tested locally.
 - **Runtime topology:** a single service instance.
-- **Database:** H2 for the single-instance service; use embedded H2 for local PoC testing.
+- **Database:** SQLite only (selected 2026-12-01), including local PoC tests; one VPS may briefly run overlapping instances during deploy4j replacement. H2 support is removed.
 - **State and API decisions (2026-11-23):** the server should normally own authoritative application state, business rules and authorisation. Clients obtain data and decisions through the API wherever practical. New/changed APIs should advertise HATEOAS links/action affordances according to both authorisation scope and current resource state; clients use these rather than assuming an action is available. Every request still revalidates permissions and state. Device media execution, transient UI state and bounded caches remain necessary client responsibilities; migrating the existing session-local queue or adding persistent playlists requires separately agreed scope.
 - **Starting point:** API-first, covering the music catalogue/index, music management, storage, uploads and library management.
 - **PoC companion CLI:** a Java CLI uses the service API to upload a directory of files, reports progress and allows cancellation, so the PoC can exercise a real upload scenario.
@@ -214,7 +238,7 @@ The following records the earlier review state. PR #17 was subsequently merged i
 - **Acceptance:** real installed desktop Chrome restoration/offline/cache/logout checks pass. Physical iPhone authentication, locked output and interruptions remain open. Fresh locked-screen/queue/audio simulator evidence is recorded below; the prior long silence did not recur, but its cause and physical-device reliability remain unverified. Retained-phone/service migration, public deployment and backup/restore require their separate authorised work.
 - **Retained environment:** the existing physical phone, private service and real library remain unchanged. Generated fixtures, credentials, databases, signing outputs and recordings remain outside Git; disposable test processes are stopped.
 
-## Current status and scope
+## Initial PoC status and scope — historical
 
 Robin explicitly authorised implementation of the first local PoC on 2026-11-17, superseding the earlier hold. Scope: MP3 upload, metadata extraction, catalogue list/get, HTTP Range streaming and a cancellable Java directory-upload CLI. Use synthetic fixtures for automated checks; do not upload Robin's personal collection during development except for the two albums explicitly authorised below.
 

@@ -32,8 +32,8 @@ class AlbumArtworkTest {
     Runnable beforeCover = () -> {};
     Set<String> missingCovers = new HashSet<>();
     @BeforeEach void setup() throws Exception {
-        var source = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
-        Flyway.configure().dataSource(source).load().migrate();
+        var source = new SqliteDataSource("jdbc:sqlite:" + root.resolve("catalogue.sqlite"));
+        Flyway.configure().dataSource(source).locations("classpath:db/sqlite").load().migrate();
         db = new JdbcTemplate(source); tx = new TransactionTemplate(new DataSourceTransactionManager(source));
         storage = new StorageDirectory(root, true);
         tracks = new TrackStore(db, new StorageOperations(db, new DataSourceTransactionManager(source), storage), 268435456);

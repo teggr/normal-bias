@@ -118,20 +118,20 @@ class InspectionConcurrencyTest {
 
     private static final class Fixture implements AutoCloseable {
         final StorageDirectory directory;
-        final SingleConnectionDataSource source;
+        final SqliteDataSource source;
         final JdbcTemplate db;
         final StorageOperations operations;
         final TrackStore store;
         Fixture(Path root) throws Exception {
             directory = new StorageDirectory(root, true);
-            source = new SingleConnectionDataSource("jdbc:h2:file:" + root.resolve("catalogue") + ";WRITE_DELAY=0", "sa", "", true);
+            source = new SqliteDataSource("jdbc:sqlite:" + root.resolve("catalogue.sqlite"));
             db = new JdbcTemplate(source);
             try {
-                SchemaMigrations.migrate(Flyway.configure().dataSource(source).load());
+                SchemaMigrations.migrate(Flyway.configure().dataSource(source).locations("classpath:db/sqlite").load());
                 operations = new StorageOperations(db, new DataSourceTransactionManager(source), directory);
                 store = new TrackStore(db, operations, 1048576);
             } catch (Exception e) { close(); throw e; }
         }
-        public void close() throws IOException { try { source.destroy(); } finally { directory.close(); } }
+        public void close() throws IOException { directory.close(); }
     }
 }

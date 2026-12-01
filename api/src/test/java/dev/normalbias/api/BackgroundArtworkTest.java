@@ -67,15 +67,14 @@ class BackgroundArtworkTest {
         String id=f.insert(1,"Artist","Album");
         f.db.update("INSERT INTO artwork_checks VALUES(?,0,'CHECKING',1,?)",id,OffsetDateTime.ofInstant(epoch.plusSeconds(900),ZoneOffset.UTC));
         worker(0).runPending();assertEquals(0,f.searches);
-        worker(901).runPending();assertEquals("FILLED",state(id));assertEquals(1,f.searches);
+        worker(900).runPending();assertEquals("FILLED",state(id));assertEquals(1,f.searches);
     }
 
     @Test void temporaryProviderOutageUsesItsCooldownInsteadOfLongExponentialBackoff() throws Exception {
         String id=f.insert(1,"Artist","Album");
         f.offline=true;f.retryAt=epoch.plusSeconds(120);
         worker(0).runPending();
-        assertEquals(epoch.plusSeconds(121),f.db.queryForObject("SELECT next_attempt FROM artwork_checks WHERE track_id=?",
-                OffsetDateTime.class,id).toInstant());
+        assertEquals(epoch.plusSeconds(121),OffsetDateTime.parse(f.db.queryForObject("SELECT next_attempt FROM artwork_checks WHERE track_id=?",String.class,id)).toInstant());
         worker(90).runPending();assertEquals(1,f.searches);
         f.offline=false;worker(122).runPending();
         assertEquals("FILLED",state(id));assertEquals(2,f.searches);

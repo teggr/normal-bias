@@ -1,0 +1,7 @@
+# Only prepared application artifacts enter the Docker build context.
+**
+!Dockerfile
+!target/
+target/*
+!target/container/
+!target/container/**

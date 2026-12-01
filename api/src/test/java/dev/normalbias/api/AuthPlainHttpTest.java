@@ -41,6 +41,13 @@ class AuthPlainHttpTest {
     JsonNode tree(HttpResponse<byte[]> response) throws Exception { assertEquals(200, response.statusCode()); return json.readTree(response.body()); }
     byte[] loginBody(String user) throws Exception { return json.writeValueAsBytes(Map.of("username", user, "password", AuthServiceTest.PASSWORD)); }
     String bearer(String user) throws Exception { return tree(request("POST", "/api/auth/device-sessions", loginBody(user), Map.of("Content-Type", "application/json"))).path("token").asText(); }
+    @Test void readinessIsAnonymousAndDoesNotExposeApplicationData() throws Exception {
+        var ready = request("GET", "/up", null, Map.of());
+        assertEquals(200, ready.statusCode());
+        assertEquals(0, ready.body().length);
+        assertEquals(200, request("HEAD", "/up", null, Map.of()).statusCode());
+        assertEquals(401, request("GET", "/api/tracks", null, Map.of()).statusCode());
+    }
     @Test void httpStillRequiresAccountsRolesAndRevocableTrackGrants() throws Exception {
         var discovery = tree(request("GET", "/api", null, Map.of()));
         assertTrue(discovery.path("authRequired").asBoolean()); assertFalse(discovery.path("httpsRequired").asBoolean());

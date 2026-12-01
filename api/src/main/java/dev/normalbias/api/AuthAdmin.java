@@ -12,7 +12,7 @@ import java.nio.file.*;
 import java.nio.file.attribute.*;
 import java.util.*;
 
-/** Owner-only filesystem transport to the RUNNING service, never a second H2 writer. */
+/** Owner-only filesystem transport to the RUNNING service, without opening a second application server. */
 @Component
 @DependsOn("flywayInitializer")
 class AuthAdmin implements AutoCloseable {
@@ -21,17 +21,13 @@ class AuthAdmin implements AutoCloseable {
     AuthAdmin(AuthService service, ObjectMapper json, StorageDirectory directory, AuthSecurity security) throws IOException {
         this.service = service; this.json = json;
         if (security.demo()) return;
-        socket = socket(directory.root()); Path parent = socket.getParent();
+        socket = socket(directory.root()).resolveSibling("control-" + UUID.randomUUID().toString().substring(0,16) + ".sock"); Path parent = socket.getParent();
         try { Files.createDirectory(parent, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))); }
         catch (FileAlreadyExistsException ignored) { }
         if (!Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS) || !Files.getOwner(parent).equals(Files.getOwner(directory.root())))
             throw new IOException("Unsafe local administration directory");
         Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("rwx------"));
-        if (Files.exists(socket, LinkOption.NOFOLLOW_LINKS)) {
-            if (!Files.readAttributes(socket, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isOther() || !Files.getOwner(socket).equals(Files.getOwner(parent)))
-                throw new IOException("Unsafe local administration socket");
-            Files.delete(socket); // Data-directory ownership is already held by this process.
-        }
+        if (Files.exists(socket, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Instance administration socket already exists; refusing to replace it");
         listener = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         listener.bind(UnixDomainSocketAddress.of(socket));
         Files.setPosixFilePermissions(socket, PosixFilePermissions.fromString("rw-------"));
@@ -83,6 +79,17 @@ class AuthAdmin implements AutoCloseable {
     }
     static Map<String, Object> exchange(Path data, Map<String, Object> request) throws IOException {
         Path socket = socket(data);
+        if (!Files.exists(socket)) {
+            Path parent = socket.getParent();
+            if (!Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS) || !Files.getOwner(parent).equals(Files.getOwner(data))) throw new IOException("Unsafe administration directory");
+            try (var sockets = Files.list(parent)) {
+                for (Path candidate : sockets.filter(p -> p.getFileName().toString().matches("control-[a-f0-9-]+\\.sock")).sorted().toList()) {
+                    try (SocketChannel probe = SocketChannel.open(StandardProtocolFamily.UNIX)) {
+                        probe.connect(UnixDomainSocketAddress.of(candidate)); socket = candidate; break;
+                    } catch (IOException stale) { /* A crashed instance may leave its socket; never unlink a peer's file. */ }
+                }
+            }
+        }
         if (Files.isSymbolicLink(socket) || !Files.getOwner(socket).equals(Files.getOwner(data))) throw new IOException("Unsafe administration socket");
         ObjectMapper json = new ObjectMapper();
         try (SocketChannel connection = SocketChannel.open(StandardProtocolFamily.UNIX)) {

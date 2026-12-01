@@ -16,7 +16,7 @@ import java.util.*;
 import java.util.function.Supplier;
 import static dev.normalbias.api.AuthPolicy.*;
 
-/** Durable single-instance identity state. Raw credentials are returned once, never stored. */
+/** Durable shared identity state. Raw credentials are returned once, never stored. */
 @Service
 public class AuthService {
     static final Duration IDLE = Duration.ofDays(90), ABSOLUTE = Duration.ofDays(365), GRANT = Duration.ofMinutes(2);
@@ -37,7 +37,7 @@ public class AuthService {
     // Serialize transitions in the database, including concurrent admin and HTTP requests.
     private <T> T locked(Supplier<T> operation) {
         return transaction.execute(status -> {
-            db.queryForObject("SELECT id FROM auth_guard WHERE id=1 FOR UPDATE", Integer.class);
+            db.update("UPDATE auth_guard SET id=id WHERE id=1");
             return operation.get();
         });
     }
@@ -76,6 +76,7 @@ public class AuthService {
         return db.queryForList("SELECT * FROM auth_accounts WHERE username=?", username(name)).stream().findFirst()
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Account not found"));
     }
+    private static boolean bool(Object value) { return Boolean.TRUE.equals(value) || value instanceof Number n && n.intValue() != 0; }
     private static String string(Map<String, Object> row, String field) { return (String) row.get(field); }
     Issued login(String name, String password, String kind, String remote) {
         String normalized = name == null ? "" : name.toLowerCase(Locale.ROOT);
@@ -89,7 +90,7 @@ public class AuthService {
             checkLimits(limits);
             // Re-read after the slow hash so reset/disable racing login cannot restore access.
             var fresh = db.queryForList("SELECT * FROM auth_accounts WHERE username=?", normalized).stream().findFirst().orElse(null);
-            if (!matches || fresh == null || !Boolean.TRUE.equals(fresh.get("ENABLED")) || !expected.equals(fresh.get("PASSWORD_HASH"))) {
+            if (!matches || fresh == null || !bool(fresh.get("ENABLED")) || !expected.equals(fresh.get("PASSWORD_HASH"))) {
                 failedLogin(limits); return null;
             }
             db.update("DELETE FROM auth_login_limits WHERE key_hash=?", limits.getFirst());
@@ -134,7 +135,7 @@ public class AuthService {
     }
     private boolean valid(Map<String, Object> row) {
         long now = clock.millis();
-        return Boolean.TRUE.equals(row.get("ENABLED")) && !Boolean.TRUE.equals(row.get("REVOKED"))
+        return bool(row.get("ENABLED")) && !bool(row.get("REVOKED"))
                 && ((Number) row.get("IDLE_EXPIRES")).longValue() > now && ((Number) row.get("ABSOLUTE_EXPIRES")).longValue() > now;
     }
     private Identity touch(Map<String, Object> row) {
@@ -242,19 +243,26 @@ public class AuthService {
     Issued uploadCredential(String name) {
         return locked(() -> {
             var row = account(name);
-            if (!row.get("ROLE").equals("OWNER") || !Boolean.TRUE.equals(row.get("ENABLED"))) throw error(HttpStatus.FORBIDDEN, "Owner required");
+            if (!row.get("ROLE").equals("OWNER") || !bool(row.get("ENABLED"))) throw error(HttpStatus.FORBIDDEN, "Owner required");
             return issue(row, "UPLOAD");
         });
     }
     void revoke(String id) { locked(() -> { if (db.update("UPDATE auth_credentials SET revoked=TRUE WHERE id=?", id) != 1) throw error(HttpStatus.NOT_FOUND, "Session not found"); return null; }); }
     void revokeLink(String id) { locked(() -> { if (db.update("UPDATE auth_one_time_tokens SET consumed=TRUE WHERE id=?", id) != 1) throw error(HttpStatus.NOT_FOUND, "Link not found"); return null; }); }
+    private static List<Map<String,Object>> publicRows(List<Map<String,Object>> rows) {
+        return rows.stream().map(row -> {
+            Map<String,Object> result = new LinkedHashMap<>();
+            row.forEach((key,value) -> result.put(key.toUpperCase(Locale.ROOT), Set.of("enabled","revoked").contains(key.toLowerCase(Locale.ROOT)) ? bool(value) : value));
+            return result;
+        }).toList();
+    }
     Page accounts(int offset, int limit) {
         page(offset, limit);
-        return new Page(db.queryForList("SELECT id, username, role, enabled, created_at FROM auth_accounts ORDER BY username LIMIT ? OFFSET ?", limit, offset), offset, limit, db.queryForObject("SELECT COUNT(*) FROM auth_accounts", Long.class));
+        return new Page(publicRows(db.queryForList("SELECT id, username, role, enabled, created_at FROM auth_accounts ORDER BY username LIMIT ? OFFSET ?", limit, offset)), offset, limit, db.queryForObject("SELECT COUNT(*) FROM auth_accounts", Long.class));
     }
     Page sessions(String name, int offset, int limit) {
         page(offset, limit); String id = string(account(name), "ID");
-        return new Page(db.queryForList("SELECT id, kind, created_at, last_seen, idle_expires, absolute_expires, revoked FROM auth_credentials WHERE account_id=? ORDER BY created_at, id LIMIT ? OFFSET ?", id, limit, offset), offset, limit, db.queryForObject("SELECT COUNT(*) FROM auth_credentials WHERE account_id=?", Long.class, id));
+        return new Page(publicRows(db.queryForList("SELECT id, kind, created_at, last_seen, idle_expires, absolute_expires, revoked FROM auth_credentials WHERE account_id=? ORDER BY created_at, id LIMIT ? OFFSET ?", id, limit, offset)), offset, limit, db.queryForObject("SELECT COUNT(*) FROM auth_credentials WHERE account_id=?", Long.class, id));
     }
     private static void page(int offset, int limit) { if (offset < 0 || limit < 1 || limit > 200) throw error(HttpStatus.BAD_REQUEST, "Invalid page"); }
 }

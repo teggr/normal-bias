@@ -36,9 +36,9 @@ These are actual application captures using a locally imported music collection.
 | Browser | Working listening client; local playback and desktop installed-app checks recorded. |
 | iPhone / iPad | Native builds and simulator checks recorded; some physical iPhone playback has been tested. Full physical authenticated/background/interruption acceptance remains open. |
 | CarPlay | Experimental Java prototype verified in the desktop head-unit renderer. Native signing/entitlement and runtime acceptance remain open. |
-| Hosting | Local development supported; initial authenticated Tailscale HTTP hosting selected. Public deployment and backup/restore remain unfinished. |
+| Hosting | API/web container and deploy4j configuration prepared for authenticated Tailscale HTTP. SQLite supports overlapping instances on one VPS; actual VPS deployment and backup/restore remain unfinished. |
 
-Currently MP3-only, with a session-local queue capped at 200 tracks. Persistent playlists and offline music are not implemented. The service uses a single-instance H2 catalogue and local file storage. See the dated [verification record](docs/verification.md) for evidence and platform limits.
+Currently MP3-only, with a session-local queue capped at 200 tracks. Persistent playlists and offline music are not implemented. The service uses a shared SQLite catalogue on one host and local file storage. See the dated [verification record](docs/verification.md) for evidence and platform limits.
 
 ## Try it locally
 
@@ -84,7 +84,7 @@ The project has three main pieces:
 
 | Piece | Location | Purpose |
 | --- | --- | --- |
-| API | `api/` | Spring Boot, H2 catalogue, authentication and MP3 storage/streaming. |
+| API | `api/` | Spring Boot, SQLite catalogue, authentication and MP3 storage/streaming. |
 | Uploader | `cli/` | Java command-line directory import through the API. |
 | Listening client | `client/` | Shared Java/Codename One UI, translated locally for the browser. |
 
@@ -106,6 +106,7 @@ Start with the [local API/CLI guide](docs/local-poc.md) and [web client guide](d
 - [Canonical application design reference](DESIGN.md)
 - [Normal Bias app icons and brand asset guide](branding/icons/README.md)
 - [Authentication and local administration](docs/authentication.md)
+- [Container packaging and deploy4j deployment preparation](docs/deployment.md)
 - [Album artwork](docs/album-artwork.md)
 - [Storage migrations, recovery and online inspection](docs/storage-reliability.md)
 - [Local iPhone trial](docs/local-device-trial.md)

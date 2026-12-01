@@ -63,7 +63,7 @@ class AuthSecurity {
         return repository;
     }
     @Bean SecurityFilterChain security(HttpSecurity http, AuthService service, ObjectMapper json, CookieCsrfTokenRepository csrf, Clock clock) throws Exception {
-        // Authentication lives in H2 and is resolved afresh for each request. Servlet
+        // Authentication lives in SQLite and is resolved afresh for each request. Servlet
         // SessionManagementFilter would treat every cookie request as a new login,
         // invoking CsrfAuthenticationStrategy and deleting CSRF on catalogue reads.
         http.sessionManagement(s -> s.disable())
@@ -86,6 +86,8 @@ class AuthSecurity {
                 }))
                 .addFilterBefore(new CredentialsFilter(service, json, this, clock), CsrfFilter.class);
         http.authorizeHttpRequests(c -> {
+            c.requestMatchers(HttpMethod.GET, "/up").permitAll()
+                    .requestMatchers(HttpMethod.HEAD, "/up").permitAll();
             c.requestMatchers("/error").permitAll();
             if (demo) {
                 c.requestMatchers("/api/auth/**", "/api/tracks/*/playback-grants").denyAll();

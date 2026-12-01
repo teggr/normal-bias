@@ -22,7 +22,7 @@ class InspectionIntegrationTest {
     static { try { DATA = Files.createTempDirectory("normal-bias-inspections-"); } catch (IOException e) { throw new ExceptionInInitializerError(e); } }
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
         registry.add("normalbias.data-dir", () -> DATA.toString());
-        registry.add("spring.datasource.url", () -> "jdbc:h2:file:" + DATA.resolve("catalogue") + ";WRITE_DELAY=0");
+        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + DATA.resolve("catalogue.sqlite"));
     }
     @LocalServerPort int port;
     @Autowired JdbcTemplate db;
@@ -83,7 +83,7 @@ class InspectionIntegrationTest {
         assertEquals(1, completed(start("quick")).get("counts").get("SIZE_MISMATCH").asLong());
         Files.delete(file);
         assertEquals(1, completed(start("quick")).get("counts").get("MISSING").asLong());
-        Files.createSymbolicLink(file, DATA.resolve("catalogue.mv.db"));
+        Files.createSymbolicLink(file, DATA.resolve("catalogue.sqlite"));
         assertEquals(1, completed(start("full")).get("counts").get("UNEXPECTED_FILE").asLong());
         Files.delete(file); Files.write(file, tone);
         Path orphan = DATA.resolve("music/" + "a".repeat(64) + ".mp3"); Files.write(orphan, tone);
