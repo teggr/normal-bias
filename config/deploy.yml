@@ -63,6 +63,8 @@ traefik:
     certificatesResolvers.letsencrypt.acme.dnschallenge.propagation.disableANSChecks: true
     certificatesResolvers.letsencrypt.acme.dnschallenge.propagation.requireAllRNS: true
   env:
+    clear:
+      PORKBUN_PROPAGATION_TIMEOUT: "2400"
     secret:
       - PORKBUN_API_KEY
       - PORKBUN_SECRET_API_KEY

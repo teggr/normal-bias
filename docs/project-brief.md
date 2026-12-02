@@ -6,6 +6,8 @@ Published `teggr/normal-bias:0.1.1` and `latest` for `linux/amd64`, both at dige
 
 Traefik discovered the healthy router and started Porkbun DNS-01, but was still serving its default certificate while waiting for propagation at the time checked. Public DNS-over-HTTPS resolvers returned a TXT answer, whereas DNS queries from the host to the configured resolvers returned NXDOMAIN; the cause is not yet established. Trusted HTTPS, actual user login/import and the remaining production-readiness gaps are not verified. Both reactors advance to `0.1.2-SNAPSHOT`. See [deployment](deployment.md) and [verification](verification.md).
 
+On 2026-12-02 Robin authorised configuring a 40-minute Porkbun propagation timeout and rebooting shared Traefik. The new DNS-01 validation succeeded and trusted HTTPS `/up` returned 200. The shared-proxy configurations in the other projects must be aligned separately before they recreate it.
+
 ## Root container runtime — authorised 2026-12-01
 
 For the requested `0.1.1` release and deployment, Robin chose to run the application container as root, like Storybook, rather than change host `/data` ownership. This permits writing the root-owned bind mount but reduces container isolation and creates root-owned library files; do not treat it as equivalent to the earlier non-root image. Mixed-UID overlap or rollback requires a separate permissions plan. The single-host local-filesystem and shared-lock constraints remain unchanged.
