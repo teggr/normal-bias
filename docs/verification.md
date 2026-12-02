@@ -1,5 +1,60 @@
 # Verification record
 
+## iPhone signing profile renewal — 2026-12-02
+
+Robin explicitly requested extending the just-installed build beyond 4 December. Followed [Apple's documented automatic-signing profile refresh procedure](https://developer.apple.com/help/account/provisioning-profiles/edit-download-or-delete-profiles/): copied only `~/Library/Developer/Xcode/UserData/Provisioning Profiles/a8dff074-afe1-4949-9f0d-4c1e87a07678.mobileprovision` to ignored `client/target/iphone-refresh-20261202/profile-before-renewal.mobileprovision`, verified byte equality, and removed that one cached file. No certificate/key, other app profile or device trust was changed. The old profile and pre-renewal IPA remain backed up. Application sources are unchanged from the preceding checkpoint.
+
+### Renewed profile and signature
+
+Re-ran the preceding Xcode command with `-destination id=00008120-000C10361169A01E`, same project/DerivedData/team/automatic signing and provisioning flags: **BUILD SUCCEEDED**, `client/target/iphone-refresh-20261202/xcode-renewal.log`. The newly embedded profile was decoded using the same OpenSSL CMS command: creation **2026-12-02 11:28:13 UTC**, expiry **2026-12-09 11:28:13 UTC**. This supersedes the initial 4 December expiry; it is a new seven-day profile, not permanent signing.
+
+Host `codesign --verify --deep --strict` and `codesign -d --entitlements - --xml`: **PASS**. Assertions confirm new expiry, registered phone, signed application/team/get-task-allow matching profile, normal bundle/display name, background audio, unchanged origin and host-only ATS exception, no CarPlay entitlement, matching login image and all 18 approved generated icon source slots. Results: `renewal-profile.plist`, `renewal-entitlements.plist`, `renewal-validation.json`. A preliminary assertion expecting compiled `Assets.car` to retain its earlier hash failed after Xcode rebuilt assets; checked the catalog source bytes instead and recorded the new compiled asset hash. This does not establish phone visual acceptance.
+
+### Phone installation and package
+
+`xcrun devicectl device install app --device 00008120-000C10361169A01E <same-signed-app>`: **PASS**, installation sequence **3120**, `renewal-install.log` / `renewal-install.json`. No launch/trust action. Refreshed `client/target/iphone-refresh-20261202/NormalBias-iphone-20261202.ipa` with the same `ditto` staging/ZIP commands; old package retained as `NormalBias-iphone-20261202-before-renewal.ipa`. ZIP integrity and executable/assets/login/profile/plist payload byte matches: **PASS**.
+
+Reviewed/updated project brief, device guide and verification; README/DESIGN/client/authentication guidance needs no change for this signing-only continuation. Client tests were not repeated (49 passed earlier this session); no application source changed. No UI recording applies to profile renewal, and physical trust/launch/audio remains deferred as requested. No service/bridge restart or deployment. `git diff --check`: **PASS**.
+
+## iPhone profile and branding refresh — 2026-12-02
+
+Scope: progress phone profile/build checks and install the existing cassette/login changes while Developer App trust is unavailable. Application source is unchanged from `3df996a9a83310e90e8519fb00f74725479616c1`. Environment: macOS 26.6.2, SDKMAN Temurin Java 21.0.9, Maven, pinned CN1 7.0.282, Xcode 27.2 (27B52); connected iPhone 15 Plus / iOS 27.2.1. Applied the Codename One and recording guidance; reviewed DESIGN against the packaged identity assets. Generated outputs/logs are ignored under `client/target/iphone-refresh-20261202/`.
+
+### Profile and device checks
+
+- `xcrun devicectl list devices` and `device info details --device 00008120-000C10361169A01E --json-output client/target/iphone-refresh-20261202/device-details.json`: **PASS** using host access; phone connected, Developer Mode **enabled**. Sandboxed enumeration timed out waiting for CoreDeviceService. Developer Mode is not Developer App trust; no trust setting was changed.
+- Decoded the retained 27 November app and new app profiles with `openssl smime -verify -inform der -noverify -in <app>/embedded.mobileprovision -out <profile.plist>`: **PASS** CMS signature consistency (not independent CA trust). Both profiles were created 2026-11-27 15:04:46 UTC and expire **2026-12-04 15:04:46 UTC**. Both include this phone. Xcode reused the existing profile despite provisioning updates being enabled; **no renewed expiry** is claimed. The embedded developer certificate remains valid until 2027-11-20 10:03:31 UTC (`openssl x509 -inform der -noout -dates -checkend 0`). Profile expiry is the earlier limit.
+- `codesign --verify --deep --strict <new-app>`: **PASS** with host Keychain access. Sandboxed verification returned `CSSMERR_TP_NOT_TRUSTED`; host verification resolves this tooling restriction. Host `codesign -d --entitlements - --xml <new-app>` plus plist assertions: signed application/team/get-task-allow match profile; normal bundle/display name retained; phone included; profile unexpired; no CarPlay entitlement. The earlier sandbox/deprecated `--entitlements :-` extraction returned an empty output/invalid-blob warning; only the successful host XML extraction was used for assertions.
+
+### Cassette and login build/install
+
+```sh
+export JAVA_HOME=/Users/robintegg/.sdkman/candidates/java/21.0.9-tem
+export PATH="$JAVA_HOME/bin:$PATH"
+NORMALBIAS_API_ORIGIN=http://192.168.1.38:19545 ./client/build-ios-trial.sh
+xcodebuild -project client/common/target/client-common-0.1.2-SNAPSHOT-ios-source/NormalBias.xcodeproj \
+  -scheme NormalBias -configuration Debug -sdk iphoneos -destination generic/platform=iOS \
+  -derivedDataPath client/target/iphone-refresh-20261202/DerivedData \
+  DEVELOPMENT_TEAM=868SR8XFH5 CODE_SIGN_STYLE=Automatic \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration -jobs 4 build
+xcrun devicectl device install app --device 00008120-000C10361169A01E \
+  client/target/iphone-refresh-20261202/DerivedData/Build/Products/Debug-iphoneos/NormalBias.app
+```
+
+- Native generation: **PASS, 49 tests**, zero failures/errors/skips; approved 18-slot app-icon integration. Initial sandbox run passed tests then aborted in native generation; host retry passed. Logs: `ios-source.log`, `ios-source-host.log`. No dependency upgrade or cloud build.
+- Generated catalog JSON and all 18 PNGs byte-match approved exports. Packaged `normal-bias-login.png` and generated iOS `LoginKeyboardImpl.m` byte-match production sources; generated LoginForm native code exists. Final app contains matching login image and compiled `Assets.car`. This verifies packaging, not phone appearance or keyboard behaviour.
+- Device build: **BUILD SUCCEEDED**, `xcode-device.log`. Assertions retain `dev.normalbias.client` / Normal Bias, `UIBackgroundModes: audio`, bundled `http://192.168.1.38:19545`, only that host's ATS HTTP exception, arbitrary loads false. Sanitised hashes/results: `validation.json`.
+- Physical install: **PASS**, installation sequence **3112**, `install.log` / `install.json`. Updated the existing normal app; no second test identity, uninstall, launch or personal playback. Signed artifact: `client/target/iphone-refresh-20261202/DerivedData/Build/Products/Debug-iphoneos/NormalBias.app`.
+- Saved development package `client/target/iphone-refresh-20261202/NormalBias-iphone-20261202.ipa` using `ditto` to stage `Payload/NormalBias.app` and `ditto -c -k --sequesterRsrc --keepParent <Payload> <ipa>`. ZIP integrity and byte equality of executable, compiled assets, login image, embedded profile and Info.plist against signed output: **PASS**. This is a local development package, not a store export.
+
+### Deferred physical acceptance and documentation
+
+No Developer App trust/manual launch or fresh physical UI/audio recording: Robin explicitly said trust cannot be completed yet, so app opening and the dependent phone checks are deferred. This task packages existing UI changes; it makes no new UI implementation. Historical browser/simulator recordings remain dated evidence, not new phone acceptance. Still pending: physical cassette/login rendering and keyboard/hints, signed-in restoration, seeks/renewal, locked-screen transitions, calls/headphones/network interruptions and saved actual phone sound.
+
+Read-only `lsof -nP -iTCP:19544 -iTCP:19545 -sTCP:LISTEN` found HTTPS19544 listening and no bridge19545 listener. No retained service/bridge restart, library/account changes or deployment. The historical build origin is retained for continuity; later acceptance must establish a reachable authorised endpoint and check the remembered Service address.
+
+Updated project brief, device guide and this record. README, DESIGN, client and authentication guidance reviewed: no new behaviour, design decision or API contract requires changing them. Root API/CLI and browser suites were not repeated because application source is unchanged; current client tests, native build/signing/package/install are the scoped checks. `git diff --check`: **PASS**.
+
 ## HTTPS recheck — 2026-12-02
 
 Read-only `deploy4j server exec -H` and `curl https://music.rebelcraft.dev/up` checks found the 0.1.1 container still healthy, but HTTPS still serving Traefik's untrusted default certificate. The 2026-12-01 DNS-01 attempt timed out at 22:48 UTC because the configured recursive resolver returned NXDOMAIN; Traefik cleaned up the challenge. No subsequent issuance attempt for the hostname appeared in the inspected 12-hour logs. Current host and public DNS queries return NXDOMAIN for the challenge name after cleanup, so they cannot establish whether a new challenge would propagate. Host DNS responses report a negative-cache TTL of 1800 seconds, longer than the logged 10-minute propagation timeout. A fresh issuance attempt and confirmation of DNS visibility and trusted HTTPS are still needed; the shared proxy was not restarted or changed.
