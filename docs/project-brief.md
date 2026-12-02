@@ -1,8 +1,10 @@
 # Normal Bias: project brief and constraints
 
-## Release 0.1.3 - authorised 2026-12-02
+## Release 0.1.3 and deployment - 2026-12-02
 
-Robin authorised releasing and deploying 0.1.3 with `deploy4j deploy --version="0.1.3"`. This release includes failed-upload containment, bounded read-only preflight retries and guarded CLI continuation with the existing three-consecutive-failure cap. Both Maven reactors and version-pinned helper/guide paths are aligned to 0.1.3; Codename One remains 7.0.282. Publication, image identity and deployment results will be recorded after verification. No shared-proxy/host restart or unrelated library repair is part of this release.
+Robin authorised releasing and deploying 0.1.3 with `deploy4j deploy --version="0.1.3"`. Published `teggr/normal-bias:0.1.3` and `latest` for Linux/amd64, digest `sha256:73fc52d78600cbfda3d0eb73f0cbcb45807d1afbccec54c188db158116a7af8c`, from source `f63e5641524842ca17277b793c129e4da66b4777` / tag `v0.1.3`. The exact deployment command succeeded in 21 seconds; live container `296539eca26a` is healthy with zero restarts and the expected digest/source labels. Trusted public readiness/discovery returned 200; anonymous catalogue access remains 401. The previous 0.1.2 container is stopped, and shared Traefik was not restarted.
+
+This release includes failed-upload containment, bounded read-only preflight retries and guarded CLI continuation with the existing three-consecutive-failure cap. Both Maven reactors and version-pinned helper/guide paths are aligned to 0.1.3; Codename One remains 7.0.282. Full root/client builds and disposable container/overlap checks passed. No schema migration, personal upload, host reboot or unrelated library repair was performed. The underlying kernel/byte-corruption cause remains unresolved.
 
 ## Failed uploads must not block startup - authorised 2026-12-02
 
@@ -10,7 +12,7 @@ Robin authorised cleaning the nine confirmed unrecoverable uploads and changing 
 
 The local API now records a missing/size/hash-mismatched prepared upload as FAILED in quarantine evidence, clears its active pending intent, and continues startup recovery. A live integrity rejection returns an explicit HTTP 500 (`upload-integrity-failed`), not success; the same content can be uploaded again without manual cleanup/restart. Valid staged/final recovery and committed track metadata remain protected. Unsafe paths and unexpected filesystem/database errors still surface and retain the operation instead of being silently treated as a rejected file. Existing CLI skip/report behavior and the three-consecutive-upload-failures stop rule remain unchanged. No schema migration or automatic upload replay is introduced.
 
-This source change is not yet released/deployed; the recovered live 0.1.2 image retains the old startup behavior. The host kernel fault and staged-byte corruption cause remain unresolved; rejecting failed files is containment, not proof of host or stored-audio integrity.
+The recovery above initially restored the existing 0.1.2 image without changing its code. The containment change was subsequently released/deployed in 0.1.3 as recorded above. The host kernel fault and staged-byte corruption cause remain unresolved; rejecting failed files is containment, not proof of host or stored-audio integrity.
 
 ## Service crash-loop and host kernel fault - investigated 2026-12-02
 
