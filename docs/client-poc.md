@@ -15,7 +15,7 @@ From the repository root:
 ```sh
 mvn clean verify
 ./client/build-web.sh
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar \
+java -jar api/target/normal-bias-api-0.1.2.jar \
   --normalbias.auth.mode=demo \
   --spring.web.resources.static-locations="file:$(pwd)/client/target/web/"
 ```
@@ -23,7 +23,7 @@ java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar \
 Open `http://127.0.0.1:8080/`. In another terminal, upload the bundled synthetic fixture to start:
 
 ```sh
-java -jar cli/target/normal-bias-cli-0.1.2-SNAPSHOT.jar api/src/test/resources
+java -jar cli/target/normal-bias-cli-0.1.2.jar api/src/test/resources
 ```
 
 The web build script runs the client JUnit tests and compatibility check, translates Java to JavaScript locally, and replaces only the generated `client/target/web/` directory with the extracted static bundle. All generated output is ignored by Git. Static-resource serving is configured at launch; required authentication remains the normal server default. Keep the trailing slash in the static-resource location. Do not serve the repository root as the web root.

@@ -2,7 +2,7 @@
 """Real disposable API outage/restart and native revocation. Simulator probe only."""
 import json, os, signal, ssl, subprocess, time, urllib.request
 from ios import probe, until, login, root, out, fixture, tool
-api=root/'api/target/normal-bias-api-0.1.2-SNAPSHOT.jar';config=out/'server.properties'
+api=root/'api/target/normal-bias-api-0.1.2.jar';config=out/'server.properties'
 def admin(op,*args):
     run=subprocess.run(['java','-jar',str(api),'admin',op,*args,'--data-dir='+str(out/'data')],capture_output=True,text=True,check=True)
     return json.loads(run.stdout)

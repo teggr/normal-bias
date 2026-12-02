@@ -45,7 +45,7 @@ if args.http:
 os.chmod(config,0o600)
 # These are disposable fixture credentials, stored only in ignored owner-readable files.
 credentials = out/'fixture.json';credentials.write_text(json.dumps({'username':'listener','password':'Synthetic music only 2468','origin':origin}));os.chmod(credentials,0o600)
-api = root/'api/target/normal-bias-api-0.1.2-SNAPSHOT.jar'
+api = root/'api/target/normal-bias-api-0.1.2.jar'
 trust = ssl.create_default_context(cafile=str(out/'tls.crt'))
 def call(path, body=None, bearer=None, raw=False):
     headers={}

@@ -1,5 +1,23 @@
 # Normal Bias: project brief and constraints
 
+## Release 0.1.2 and deployment - authorised 2026-12-02
+
+Robin authorised building and publishing a new version, then deploying it with deploy4j. Release 0.1.2 includes the laptop JBang/account uploader, failure diagnostics and authenticated SHA-256 preflight. Both Maven reactors and version-pinned helper paths are aligned to 0.1.2. Build/container/overlap verification and publication precede the compatible rolling deployment; keep the existing SQLite library and shared Traefik/certificate configuration unchanged. Release identity, checks and actual host outcome are recorded separately after execution.
+
+## Hash-preflight directory imports - 2026-12-02
+
+Robin authorised avoiding full audio transfers merely to identify duplicates during repeated bulk imports. Authenticated upload discovery now advertises `check-upload` to owners and scoped upload credentials. The CLI hashes each local MP3, follows the same-origin action, and skips transferring intact committed copies; missing/corrupt server audio remains eligible for repair. The server remains authoritative and verifies stored size/hash under the library lock. Checks are advisory snapshots, not byte-level resume or persistent client checkpoints. Failed advertised checks stop the batch; older servers and unauthenticated demo uploads explicitly retain full-body deduplication. Dry run remains local-only. This is an additive API/CLI change with no schema change, deployment or retained-service restart. The deployed 0.1.1 service needs an update before it can advertise the optimization.
+
+## Import interruption investigation — 2026-12-02
+
+Robin reported repeated upload 404s and authorised reading app logs through deploy4j. Read-only inspection found the deployed 0.1.1 container crash-looping: startup recovery throws `Unrecoverable upload` for pending operation `8a7c174142085ab46d551f5d82026c65e389b6c061afda0778a61f2a9ae0c1b5`. Public `/up` and `/api` returned the proxy's plain-text 404. Disk capacity was available. Subsequent host SSH and public HTTPS connections initially timed out. The uploader now stops on service-level HTTP failures rather than continuing through the remaining files.
+
+Robin then authorised cautiously clearing only the failed operation without a full-library backup. Once tailnet access returned, the existing container was stopped. Its single pending upload had a 12,306,782-byte staged file of the expected size but a different SHA-256; no final file or committed track existed for its expected ID. With the app stopped and the library lock held, the full pending record and file were archived beneath `/data/recovery/failed-upload-20261202-8a7c174142085ab46d551f5d82026c65e389b6c061afda0778a61f2a9ae0c1b5`, and exactly that pending intent was removed. All 124 committed track rows remained. The existing 0.1.1 container restarted healthy; internal and trusted public HTTPS `/up` plus API discovery succeeded. No image deployment occurred. The reason for the original hash mismatch remains unknown and may recur; retain the archived evidence.
+
+## Laptop command-line imports — 2026-12-02
+
+Robin clarified that laptop imports should use the authenticated API directly with an endpoint, account credentials and folder, with no SSH or deploy4j, and requested a JBang script and dry run. The Java uploader prompts for an owner username and hidden password, discovers the server's device-login and upload actions, uses a temporary bearer session and signs it out on normal completion. `--dry-run` counts local subfolders and eligible MP3s without contacting the server or checking duplicates. Authenticated uploads support remote trusted HTTPS origins, while unauthenticated demo uploads and all HTTP uploads remain literal-loopback-only. Scoped token files remain an optional compatibility path. Action discovery, same-origin checks and redirect refusal remain in force. This change does not deploy or import music. See the authentication guide for laptop setup and the verification record for actual checks.
+
 ## Release 0.1.1 and first deployment — 2026-12-01
 
 Published `teggr/normal-bias:0.1.1` and `latest` for `linux/amd64`, both at digest `sha256:05f189d56b603e34d218cdd443c6722f70e6c3c9aafaf8fd4e2cf5a03ada312b`, from release source `8781e4f891b1715649ee4472b6a8179687710b0a`. Robin deployed it using deploy4j; the root container is healthy on the dedicated local `/data` bind mount. Robin explicitly chose to retain root-owned host `/data` mode 755, accepting that other local users may read library data. The old UID-10001 container was stopped; a rollback needs a separate permissions transition.

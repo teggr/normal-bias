@@ -26,7 +26,7 @@ These are actual application captures using a locally imported music collection.
 - Browse songs, albums and artists with continuous scrolling, alphabetical jumps and search.
 - Play, pause, seek and move between queued tracks; queue a song, album or artist, and shuffle the current queue.
 - See embedded album covers, with automatic background lookup for missing artwork in normal service operation.
-- Import an MP3 directory using the Java uploader, with exact-file deduplication.
+- Import an MP3 directory using the Java uploader, with SHA-256 preflight checks to skip transferring exact duplicates on supporting servers.
 - Run an authenticated service with owner/listener accounts, remembered sessions and scoped playback URLs.
 
 ### Current status
@@ -72,9 +72,9 @@ This demo is available only on the computer running it. For setup, troubleshooti
 
 ## Use your own music
 
-For an enduring library, follow the [authenticated service setup](docs/authentication.md) to create an owner, configure storage and issue an upload credential. Then use the [directory uploader](docs/authentication.md#authenticated-uploader) to import MP3s and sign into the listening client. The [client guide](docs/client-poc.md) explains building and serving the browser app from the API’s origin.
+For an enduring library, follow the [authenticated service setup](docs/authentication.md) to create an owner and configure storage. Then use the [JBang directory uploader](docs/authentication.md#authenticated-uploader) from your laptop to preview or import MP3s using the owner account, and sign into the listening client. The [client guide](docs/client-poc.md) explains building and serving the browser app from the API’s origin.
 
-Authentication is required by default. The prepared host route uses HTTPS through the existing tailnet proxy; application HTTPS enforcement is configurable, with the proxy/cookie limitation documented in the [deployment guide](docs/deployment.md). The uploader currently connects through loopback, so run it on the service host. Data is stored under `./data` unless configured otherwise. Demo libraries are temporary: do not use the quick demo for a collection you want to keep.
+Authentication is required by default. The uploader can run on your laptop against a trusted HTTPS service using owner account credentials; see the [authenticated uploader](docs/authentication.md#authenticated-uploader). The prepared host route uses HTTPS through the existing tailnet proxy; application HTTPS enforcement is configurable, with the proxy/cookie limitation documented in the [deployment guide](docs/deployment.md). Data is stored under `./data` unless configured otherwise. Demo libraries are temporary: do not use the quick demo for a collection you want to keep.
 
 Public hosting, backup/restore and native distribution are still development work. See [storage reliability](docs/storage-reliability.md) for migrations, recovery and online inspection.
 

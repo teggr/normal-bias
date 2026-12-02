@@ -37,6 +37,7 @@ class AuthHttpTest {
     @Autowired AuthService auth;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
+    @Autowired TrackStore tracks;
     HttpClient client;
     SSLContext trust;
     KeyStore keys;
@@ -184,6 +185,36 @@ class AuthHttpTest {
         assertEquals(json.readTree(known.body()).path("message"), json.readTree(unknown.body()).path("message"));
         assertEquals("Invalid username or password", json.readTree(known.body()).path("message").asText());
     }
+    @Test void uploadCheckRequiresUploadScopeAndVerifiesStoredAudio() throws Exception {
+        String owner = login("owner"), listener = login("listener"), token = auth.uploadCredential("owner").token();
+        var discovery = request("GET", "/api", null, token, Map.of());
+        String check = json.readTree(discovery.body()).path("_links").path("check-upload").path("href").asText();
+        assertEquals("/api/uploads/check", check);
+        assertTrue(discovery.headers().allValues("Link").contains("<" + check + ">; rel=\"check-upload\"; method=\"GET\""));
+        assertFalse(get("/api", listener).path("_links").has("check-upload"));
+        assertEquals(401, request("GET", check + "?sha256=invalid", null, null, Map.of()).statusCode());
+        assertEquals(403, request("GET", check + "?sha256=invalid", null, listener, Map.of()).statusCode());
+        assertEquals(400, request("GET", check + "?sha256=invalid", null, token, Map.of()).statusCode());
+        String hash = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(tone));
+        String target = check + "?sha256=" + hash;
+        assertEquals(204, request("GET", target, null, token, Map.of()).statusCode());
+        String id = upload(token);
+        var present = request("GET", target, null, token, Map.of());
+        assertEquals(200, present.statusCode()); assertEquals(0, present.body().length);
+        assertEquals("no-store", present.headers().firstValue("Cache-Control").orElseThrow());
+        assertEquals(200, request("GET", target, null, owner, Map.of()).statusCode());
+        Path audio = tracks.path(tracks.get(id));
+        byte[] corrupted = tone.clone(); corrupted[corrupted.length - 1] ^= 1;
+        Files.write(audio, corrupted);
+        assertEquals(204, request("GET", target, null, token, Map.of()).statusCode());
+        upload(token);
+        assertEquals(200, request("GET", target, null, token, Map.of()).statusCode());
+        Files.delete(audio);
+        assertEquals(204, request("GET", target, null, token, Map.of()).statusCode());
+        upload(token);
+        auth.revoke(auth.authenticate(token, "BEARER").orElseThrow().credentialId());
+        assertEquals(401, request("GET", target, null, token, Map.of()).statusCode());
+    }
     @Test void realUploaderUsesTlsCredentialAndDeduplicates() throws Exception {
         Path music = Files.createDirectory(DATA.resolve("upload-" + UUID.randomUUID())); Files.write(music.resolve("synthetic.mp3"), tone);
         String token = auth.uploadCredential("owner").token(); SSLContext previous = SSLContext.getDefault();
@@ -192,6 +223,8 @@ class AuthHttpTest {
             var output = new ByteArrayOutputStream();
             for (int i = 0; i < 2; i++) assertEquals(0, new dev.normalbias.cli.UploadCli().run(music, URI.create("https://127.0.0.1:" + port), new PrintStream(output), token));
             assertTrue(output.toString().contains("Already present")); assertFalse(output.toString().contains(token));
+            assertTrue(output.toString().contains("Already present (skipped upload)"));
+            assertEquals(1, output.toString().split("Uploading ", -1).length - 1);
             auth.revoke(auth.authenticate(token, "BEARER").orElseThrow().credentialId());
             assertEquals(1, new dev.normalbias.cli.UploadCli().run(music, URI.create("https://127.0.0.1:" + port), new PrintStream(output), token));
         } finally { SSLContext.setDefault(previous); }

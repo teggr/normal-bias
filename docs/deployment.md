@@ -38,7 +38,7 @@ docker login --username teggr
 docker push teggr/normal-bias:VERSION
 ```
 
-Replace `VERSION` with a unique, immutable release/build identifier, and use the same tag with deploy4j. Build from the intended committed source, record that commit and image digest for rollback, and never overwrite a released tag. The root and client are separate Maven reactors and currently both use `0.1.2-SNAPSHOT`; an image tag does not automatically change their Maven versions. The helper runs `mvn -B -ntp clean verify`, then `./client/build-web.sh` with headless AWT and stages `api.jar`, `uploader.jar` and the prepared web bundle in ignored `target/container/`. The root reactor remains API/CLI-only; ordinary Maven builds do not require Docker. The Docker context allowlist sends only these staged artifacts and the Dockerfile, excluding credentials, personal media, databases and native build outputs. Re-run the helper after any source change so API/web versions stay together. The check commands use disposable synthetic data; only push after they pass. Log in interactively or via a protected token, not a password in shell history. No GitHub Actions release, registry push or deployment happens automatically.
+Replace `VERSION` with a unique, immutable release/build identifier, and use the same tag with deploy4j. Build from the intended committed source, record that commit and image digest for rollback, and never overwrite a released tag. The root and client are separate Maven reactors and currently both use `0.1.2`; an image tag does not automatically change their Maven versions. The helper runs `mvn -B -ntp clean verify`, then `./client/build-web.sh` with headless AWT and stages `api.jar`, `uploader.jar` and the prepared web bundle in ignored `target/container/`. The root reactor remains API/CLI-only; ordinary Maven builds do not require Docker. The Docker context allowlist sends only these staged artifacts and the Dockerfile, excluding credentials, personal media, databases and native build outputs. Re-run the helper after any source change so API/web versions stay together. The check commands use disposable synthetic data; only push after they pass. Log in interactively or via a protected token, not a password in shell history. No GitHub Actions release, registry push or deployment happens automatically.
 
 Starting with the `0.1.1` release, the image uses `eclipse-temurin:21-jre-jammy`, installs curl for deploy4j's checks, and runs as **root (UID/GID 0:0)**, as Robin selected for the root-owned host bind mount. This reduces container isolation and creates root-owned library files. The earlier `0.1.0` image used UID/GID 10001. The image serves the generated client and API on port **8080**, with static resources at `/app/web/` and durable data at `/var/lib/normal-bias`. `SERVER_ADDRESS=0.0.0.0` applies inside the container only; local Java defaults remain loopback. The uploader is `/app/uploader.jar`. The image supports a host bind mount; it does not itself configure a network file share or alter host-directory ownership.
 
@@ -125,14 +125,14 @@ docker exec -it CONTAINER java -jar /app/api.jar admin upload-token owner \
   --data-dir=/var/lib/normal-bias --token-out=/tmp/upload.token
 ```
 
-Use the exact upload-credential command from the [authentication guide](authentication.md#authenticated-uploader) if it changes. No import-source mount is configured. For an authorised import, temporarily add a read-only host music-directory mount at `/imports` to the container configuration, or copy only authorised input into the running container; do not place source files into the managed data directory. Then run the uploader against container loopback:
+For laptop imports, use the [JBang uploader](authentication.md#authenticated-uploader) to sign in through the existing HTTPS API; no SSH or container access is needed for the import. For an alternative container-local import, no import-source mount is configured: temporarily add a read-only host music-directory mount at `/imports`, or copy only authorised input into the running container; do not place source files into the managed data directory. Then run the uploader against container loopback:
 
 ```sh
 docker exec CONTAINER java -jar /app/uploader.jar /imports \
   http://127.0.0.1:8080 --token-file=/tmp/upload.token
 ```
 
-Token files are owner-only and temporary; remove them after import and revoke unused credentials. The CLI's loopback transport restriction remains intact. Use the existing invitation/reset commands with `--app-origin=https://music.rebelcraft.dev`; native clients use that same origin. See [authentication](authentication.md) for account operations and scopes.
+Token files are owner-only and temporary; remove them after import and revoke unused credentials. Remote CLI use requires authenticated HTTPS. Use the existing invitation/reset commands with `--app-origin=https://music.rebelcraft.dev`; native clients use that same origin. See [authentication](authentication.md) for account operations and scopes.
 
 ## Remaining host acceptance
 

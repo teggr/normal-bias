@@ -16,7 +16,7 @@ normalbias.data-dir=/ABSOLUTE/PRIVATE/PATH/library
 spring.web.resources.static-locations=file:/ABSOLUTE/PATH/client/target/web/
 ```
 
-Replace the example bind with the host's actual Tailscale IPv4 address. Build API/web assets using the usual Java 21 commands, then start with `java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar --spring.config.additional-location=file:/PRIVATE/PATH/server.properties`. On tailnet clients open `http://TAILSCALE_IPV4:8080` or the host's MagicDNS name at that port. Keep exposure confined to the intended tailnet with its access policy; this setting does not install/configure Tailscale or validate VPN membership. The existing loopback bind remains the default when no address is configured. [Tailscale encrypts node-to-node traffic](https://tailscale.com/docs/how-to/set-up-https-certificates); HTTP itself provides no encryption outside that tunnel.
+Replace the example bind with the host's actual Tailscale IPv4 address. Build API/web assets using the usual Java 21 commands, then start with `java -jar api/target/normal-bias-api-0.1.2.jar --spring.config.additional-location=file:/PRIVATE/PATH/server.properties`. On tailnet clients open `http://TAILSCALE_IPV4:8080` or the host's MagicDNS name at that port. Keep exposure confined to the intended tailnet with its access policy; this setting does not install/configure Tailscale or validate VPN membership. The existing loopback bind remains the default when no address is configured. [Tailscale encrypts node-to-node traffic](https://tailscale.com/docs/how-to/set-up-https-certificates); HTTP itself provides no encryption outside that tunnel.
 
 HTTP mode uses persistent `NormalBias-Session` and `NormalBias-Csrf` cookies (HttpOnly, SameSite=Lax, Path=/, without Secure). HTTPS enforcement uses the existing Secure `__Host-NormalBias-*` names. Changing the flag switches cookie namespaces, requiring a fresh browser sign-in; inactive cookies do not authenticate the other mode. Native bearer credentials remain origin-scoped in secure storage. Browser API/audio remain same-origin. HTTP on a tailnet hostname is not a browser secure context, so service-worker/PWA installation and offline-shell behaviour are not promised; normal browser listening is the initial route.
 
@@ -37,7 +37,7 @@ The shared web/iPhone client now integrates login, remembered sessions, logout a
 ## Defaults and compatibility
 
 - `normalbias.auth.mode=required` is the default. HTTP is accepted by default. With `normalbias.auth.require-https=true`, every `/api` request requires real HTTPS and plain HTTP returns **426**. Forwarded TLS headers are ignored by default. The public app shell contains no library data. Anonymous access is limited to authentication discovery and credential/one-time-token flows.
-- Owners manage music, storage and artwork operations. Invited listeners browse/search/read artwork and request playback URLs. Upload credentials can discover their own upload action and upload; they cannot browse, play, edit, delete, change passwords or inspect storage.
+- Owners manage music, storage and artwork operations. Invited listeners browse/search/read artwork and request playback URLs. Upload credentials can discover their upload/check-upload actions, check exact-file presence and upload; they cannot browse, play, edit, delete, change passwords or inspect storage.
 - `normalbias.auth.mode=demo` explicitly restores the earlier unauthenticated API for local demos/tests. Startup rejects this mode unless `server.address` is the literal loopback `127.0.0.1`, `::1` or `[::1]`. Account/session/grant endpoints and the admin socket are disabled in this mode. Never use it for a private-interface or public bind.
 - In required mode track/song/album/artist responses add `_links` without removing existing data/pagination fields. Audio **always requires a playback grant**, even if a browser cookie or bearer session is present. Current clients discover playback grants; older direct-URL clients must be upgraded. Demo responses retain direct audio behaviour and include additive navigation links where documented.
 - Account administration currently requires a Unix-like host (tested macOS). No network administration endpoint, public registration, email delivery or external identity provider is added. Use root-mounted `/api` links; reverse-proxy deployment/prefix configuration is not delivered.
@@ -65,7 +65,7 @@ keytool -genkeypair -alias normalbias -keyalg RSA -keysize 2048 \
   -dname CN=localhost -ext SAN=dns:localhost,ip:127.0.0.1 -validity 2
 keytool -exportcert -rfc -alias normalbias \
   -keystore /PRIVATE/PATH/development.p12 -file /PRIVATE/PATH/development.crt
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar \
+java -jar api/target/normal-bias-api-0.1.2.jar \
   --spring.config.additional-location=file:/PRIVATE/PATH/server.properties
 ```
 
@@ -76,16 +76,16 @@ Trust the exported public certificate explicitly in test clients, for example `c
 Start the API first, then run commands against the **same data directory** from another terminal:
 
 ```sh
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin bootstrap owner --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin invite --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin users --data-dir=/PRIVATE/PATH/library --offset=0 --limit=50
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin sessions listener --data-dir=/PRIVATE/PATH/library --offset=0 --limit=50
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin revoke SESSION_ID --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin revoke-link LINK_ID --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin reset listener --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin disable listener --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin enable listener --data-dir=/PRIVATE/PATH/library
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin recover-owner owner --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.2.jar admin bootstrap owner --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.2.jar admin invite --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.2.jar admin users --data-dir=/PRIVATE/PATH/library --offset=0 --limit=50
+java -jar api/target/normal-bias-api-0.1.2.jar admin sessions listener --data-dir=/PRIVATE/PATH/library --offset=0 --limit=50
+java -jar api/target/normal-bias-api-0.1.2.jar admin revoke SESSION_ID --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.2.jar admin revoke-link LINK_ID --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.2.jar admin reset listener --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.2.jar admin disable listener --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.2.jar admin enable listener --data-dir=/PRIVATE/PATH/library
+java -jar api/target/normal-bias-api-0.1.2.jar admin recover-owner owner --data-dir=/PRIVATE/PATH/library
 ```
 
 Bootstrap/recovery prompt for password and confirmation. Non-interactive callers may use `--password-stdin` with a protected input stream; passwords are never positional arguments. Bootstrap refuses to create a second owner. Usernames are case-insensitive, normalized to lowercase, and consist of 3–64 ASCII letters/digits/dots/underscores/hyphens, starting with a letter or digit. Passwords require 12–256 Java string characters with at least 12 code points, supporting Unicode without bcrypt truncation; there is no arbitrary composition rule. They use versioned PBKDF2-HMAC-SHA256 hashes, 16-byte random salts and 600,000 iterations, through Spring Security PasswordEncoder.
@@ -95,9 +95,9 @@ Commands connect to an owner-only Unix socket under `/tmp/normalbias-admin-<cano
 Invitation/reset commands return a one-time secret, link ID, kind and expiry **once**. Treat that output as a credential and share it only with the intended listener. Invitations last **24 hours**; password resets last **one hour**. A replacement reset consumes previous resets for the same account. `revoke-link` consumes a link by its non-secret ID. The shared client provides inspection and completion screens. Add `--app-origin=https://HOST:PORT` to `admin invite` or `admin reset USERNAME` to receive an additive `shareLink` field alongside the existing token/ID/kind/expiry fields. The supplied value must be a bare HTTP or HTTPS origin (no trailing slash, path, userinfo, query or fragment). It is an explicit operator choice, never inferred from a request or persisted as server policy. Existing commands without the option keep their output contract.
 
 ```sh
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin invite \
+java -jar api/target/normal-bias-api-0.1.2.jar admin invite \
   --data-dir=/PRIVATE/PATH/library --app-origin=https://HOST:PORT
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin reset listener \
+java -jar api/target/normal-bias-api-0.1.2.jar admin reset listener \
   --data-dir=/PRIVATE/PATH/library --app-origin=https://HOST:PORT
 ```
 
@@ -140,16 +140,28 @@ Track representations advertise `self`, `artwork`, `playback-grant`, and owner-o
 
 ## Authenticated uploader
 
-Create a separately revocable upload credential for the owner; write it directly to a new owner-only file so it need not appear on screen or in process arguments:
+Run the uploader from your laptop with JBang and Java 21. From the repository root in an interactive terminal, replace the example folder and endpoint:
 
-```sh
-java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar admin upload-token owner \
-  --data-dir=/PRIVATE/PATH/library --token-out=/PRIVATE/PATH/upload.token
-java -jar cli/target/normal-bias-cli-0.1.2-SNAPSHOT.jar /PATH/TO/MUSIC \
-  https://127.0.0.1:8443 --token-file=/PRIVATE/PATH/upload.token
+```powershell
+jbang cli\upload.java "C:\PATH\TO\MUSIC" --dry-run
+jbang cli\upload.java "C:\PATH\TO\MUSIC" https://music.rebelcraft.dev
 ```
 
-The JVM must trust the server certificate as described above. `--token-out` refuses an existing file. The uploader rejects symlink/non-regular or group/other-readable credential files, allows credentials over literal-loopback HTTP or HTTPS, allows only literal loopback origins (no DNS/remote hosts/userinfo/paths), and never follows redirects. With a credential it discovers the advertised upload action from `GET /api` and refuses missing or cross-origin actions. Unauthenticated uploads remain only for explicit loopback demo mode. Authentication failure stops traversal immediately; cancellation, progress, sequential traversal and exact-file deduplication remain supported.
+The dry run counts subfolders (excluding the root), eligible MP3 files and their bytes. It does not contact the server, check for duplicates or upload anything; access errors are reported. The actual remote upload prompts for your owner username and password without echoing the password. Alternatively supply `--username=owner` to skip the username prompt. For an authenticated literal-loopback endpoint, explicitly supply `--username=owner`; without it, loopback retains the existing unauthenticated demo behavior. No SSH, deploy4j, token file or container access is needed for these operations. The existing server must already have an owner account, and the laptop must be able to reach its HTTPS endpoint.
+
+The uploader discovers the server's advertised device-login and upload actions, keeps its bearer session in memory, and requests sign-out when the run finishes, including after upload errors. A forced termination, interrupted connection or failed sign-out can leave a session active; failures are reported and an administrator can revoke the session. A listener account cannot upload. Passwords are never accepted as command-line arguments.
+
+An explicit sign-in 401 means credentials were rejected; check the account password for that endpoint before retrying. Sign-in 429 means rate limiting: wait before retrying. Neither rejection starts uploading or warrants an uncertain-session warning. Transport errors or malformed responses after a login request can still leave the outcome unknown.
+
+Before an authenticated upload, the uploader follows the advertised `check-upload` action when available: it streams each local MP3 through SHA-256, asks the server about that hash, and prints `Already present (skipped upload)` without transferring audio for an existing intact copy. Rerunning the same command therefore uploads only missing files; each run still reads the local files, and the server verifies its stored copies. No local checkpoint or filename-based guess is used. Missing/corrupt server audio is eligible for upload and the existing repair behavior is preserved. Keep source files unchanged during the run.
+
+The JVM must trust the server certificate and its hostname. Remote HTTP and unauthenticated remote uploads are rejected; literal-loopback HTTP/HTTPS remain supported. Origins cannot contain userinfo, paths, query strings or fragments. Redirects and cross-origin advertised actions are refused. MP3s are streamed sequentially. Upload responses 401/403, 404/405, 429, redirects and 5xx stop the batch with an error instead of sending more files; check the service before rerunning. Any failed advertised duplicate check also stops the batch without uploading unchecked files. Other per-file failures continue. `Ctrl-C` stops hashing/in-flight checks and further uploads; already committed tracks remain. A dry-run count is not a prediction of new tracks because it does not contact the server.
+
+Compatibility: the server must be updated to advertise `check-upload` before transfer-free deduplication is available. The deployed 0.1.1 server does not have this action. Older servers and unauthenticated loopback demo uploads keep the whole-file upload behavior with an explicit notice; exact duplicates still return the existing track. This change does not deploy or restart the service.
+
+The older `--token-file=PATH` option remains available for an existing scoped upload credential; it cannot be combined with `--username` or `--dry-run`. Its file must be regular and non-symlink: POSIX group/other permissions must be absent; on Windows its ACL must not grant access to anyone other than the file owner. Filesystems without a supported permission model are rejected. The packaged CLI JAR remains an alternative to JBang.
+
+The actual host import and backup/restore remain unverified; verify a recoverable backup before importing a full collection.
 
 ## Listening clients
 

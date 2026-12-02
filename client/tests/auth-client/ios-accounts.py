@@ -5,7 +5,7 @@ from pathlib import Path
 from ios import probe, until, root, out, fixture
 checks=[]
 def admin(op,*args):
-    run=subprocess.run(['java','-jar',str(root/'api/target/normal-bias-api-0.1.2-SNAPSHOT.jar'),'admin',op,*args,'--data-dir='+str(out/'data')],capture_output=True,text=True,check=True)
+    run=subprocess.run(['java','-jar',str(root/'api/target/normal-bias-api-0.1.2.jar'),'admin',op,*args,'--data-dir='+str(out/'data')],capture_output=True,text=True,check=True)
     return json.loads(run.stdout)
 def tap(name): probe('tap',name=name); time.sleep(.3)
 def fill(name,value): probe('text',name=name,value=value)

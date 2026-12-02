@@ -48,8 +48,10 @@ class AuthController {
         }
         if (allows(identity, Action.UPLOAD)) {
             links.put("upload", link("/api/tracks", "POST"));
-            // Standard HTTP link discovery also keeps the small JDK-only uploader dependency-free.
+            links.put("check-upload", link("/api/uploads/check", "GET"));
+            // HTTP link discovery also supports the command-line uploader.
             response.addHeader("Link", "</api/tracks>; rel=\"upload\"; method=\"POST\"");
+            response.addHeader("Link", "</api/uploads/check>; rel=\"check-upload\"; method=\"GET\"");
         }
         if (allows(identity, Action.INSPECT)) {
             var active = inspections.active();

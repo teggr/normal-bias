@@ -33,7 +33,7 @@ function event(name) { events.push({name,at:Date.now()/1000}); }
     const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p))})});
     const origin='http://127.0.0.1:'+port;
     const log=fs.openSync(path.join(work,'api.log'),'w');
-    server=spawn('java',['-jar',path.join(root,'api/target/normal-bias-api-0.1.2-SNAPSHOT.jar'),'--server.port='+port,
+    server=spawn('java',['-jar',path.join(root,'api/target/normal-bias-api-0.1.2.jar'),'--server.port='+port,
         '--normalbias.auth.mode=demo','--normalbias.artwork.background-enabled=false','--normalbias.data-dir='+path.join(work,'data'),
         '--spring.web.resources.static-locations=file:'+path.join(root,'client/target/web/')],{stdio:['ignore',log,log]});
     await until(async()=>{try{return(await fetch(origin+'/api/tracks')).ok}catch{return false}},'API');
