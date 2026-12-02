@@ -1,5 +1,9 @@
 # Normal Bias: project brief and constraints
 
+## Shared-proxy upload timeout - authorised 2026-12-02
+
+After a large upload returned HTTP 502 after 60.2 seconds, Robin authorised a 30-minute HTTPS incoming-request/body timeout and shared Traefik reboot. Added `entryPoints.websecure.transport.respondingTimeouts.readTimeout: "30m"` to the existing proxy arguments and ran `deploy4j traefik reboot --version="0.1.2" -y`. Live inspection confirmed the new argument, retained ACME-state mount and unchanged application startup/restart count; trusted public HTTPS readiness and discovery returned 200. This changes neither upload size limits nor application/library/schema state. Other projects' shared-proxy configurations still need alignment before they recreate it. Robin chose to continue with personal uploads rather than further probe work; do not claim a successful large personal-file retry without that evidence.
+
 ## Release 0.1.2 and deployment - authorised 2026-12-02
 
 Robin authorised building and publishing a new version, then deploying it with deploy4j. Released `teggr/normal-bias:0.1.2` and `latest` for `linux/amd64`, digest `sha256:e266402eede8f22889eb9979f5f4f270b74fa49e7e913ae87acf87c588c2aea7`, from tagged source `09ec95fb9eaabcdf597a66c3aa036cd007959551` (`v0.1.2`). It includes the laptop JBang/account uploader, failure diagnostics and authenticated SHA-256 preflight. Both Maven reactors and version-pinned helper paths are aligned to 0.1.2.
