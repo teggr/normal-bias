@@ -8,6 +8,8 @@ The initial signing build reused the old profile. Following Apple's documented a
 
 The historical HTTP19545 build origin is retained, but its Wi-Fi bridge is stopped; later phone testing needs a reachable authorised endpoint. No launch, trust change, service/bridge restart, library change or deployment occurred. The [device checklist](local-device-trial.md#iphone-refresh-checkpoint--2026-12-02) and [verification](verification.md#iphone-signing-profile-renewal--2026-12-02) record artifacts, commands and remaining gates.
 
+Robin requested updating progress and publishing it for review. Documentation commit `644d8d9` is published on `codex/iphone-profile-progress` in [PR #33](https://github.com/teggr/normal-bias/pull/33), based on main `3df996a`. This publication does not merge or change the installed app/services.
+
 ## Release 0.1.1 and first deployment — 2026-12-01
 
 Published `teggr/normal-bias:0.1.1` and `latest` for `linux/amd64`, both at digest `sha256:05f189d56b603e34d218cdd443c6722f70e6c3c9aafaf8fd4e2cf5a03ada312b`, from release source `8781e4f891b1715649ee4472b6a8179687710b0a`. Robin deployed it using deploy4j; the root container is healthy on the dedicated local `/data` bind mount. Robin explicitly chose to retain root-owned host `/data` mode 755, accepting that other local users may read library data. The old UID-10001 container was stopped; a rollback needs a separate permissions transition.

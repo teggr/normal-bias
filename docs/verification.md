@@ -1,5 +1,9 @@
 # Verification record
 
+## iPhone progress PR publication — 2026-12-02
+
+Robin requested the progress update and PR. Consolidated the device guide into a completed build/profile/install checklist and explicit remaining physical checks, and aligned the project brief with the final 9 December expiry. Fetched main: `3df996a`, unchanged from the tested application source. Committed only the three documentation files as `644d8d9`, pushed `codex/iphone-profile-progress` and opened [PR #33](https://github.com/teggr/normal-bias/pull/33). A documentation follow-up records the publication link. Reviewed the diff and ran `git diff --check`: **PASS**. Application checks above retain their actual same-session scope; no fresh build, device action or recording applies to this documentation publication. Generated IPA/profile/signing artifacts remain ignored and outside the PR. No merge or deployment.
+
 ## iPhone signing profile renewal — 2026-12-02
 
 Robin explicitly requested extending the just-installed build beyond 4 December. Followed [Apple's documented automatic-signing profile refresh procedure](https://developer.apple.com/help/account/provisioning-profiles/edit-download-or-delete-profiles/): copied only `~/Library/Developer/Xcode/UserData/Provisioning Profiles/a8dff074-afe1-4949-9f0d-4c1e87a07678.mobileprovision` to ignored `client/target/iphone-refresh-20261202/profile-before-renewal.mobileprovision`, verified byte equality, and removed that one cached file. No certificate/key, other app profile or device trust was changed. The old profile and pre-renewal IPA remain backed up. Application sources are unchanged from the preceding checkpoint.
