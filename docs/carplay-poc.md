@@ -45,7 +45,7 @@ No dependency upgrade, cloud build, Apple account change or deployment is involv
 ```sh
 NORMALBIAS_API_ORIGIN=http://192.168.1.205:18180 ./client/build-carplay-poc.sh
 xcodebuild \
-  -project client/common/target/client-common-0.1.2-ios-source/NormalBias.xcodeproj \
+  -project client/common/target/client-common-0.1.3-ios-source/NormalBias.xcodeproj \
   -scheme NormalBias -configuration Debug -sdk iphoneos \
   -derivedDataPath client/target/carplay-xcode CODE_SIGNING_ALLOWED=NO -jobs 4 build
 ```

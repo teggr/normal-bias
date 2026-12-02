@@ -39,6 +39,14 @@ public class TrackController {
                 .location(URI.create("/api/tracks/" + result.track().id())).body(result.track());
     }
 
+    @ExceptionHandler(StorageOperations.UploadFailedException.class)
+    public ResponseEntity<?> uploadFailed(StorageOperations.UploadFailedException failure) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).cacheControl(CacheControl.noStore())
+                .body(java.util.Map.of("status", 500, "code", "upload-integrity-failed",
+                        "message", failure.getMessage(),
+                        "_links", java.util.Map.of("api", AuthPolicy.link("/api", "GET"))));
+    }
+
     @GetMapping
     public TrackPage list(@RequestParam(defaultValue = "0") int offset,
                             @RequestParam(defaultValue = "50") int limit,

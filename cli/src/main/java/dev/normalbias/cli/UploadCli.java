@@ -91,6 +91,7 @@ public final class UploadCli {
         validateDirectory(directory);
         if (cancelled.get()) { out.println("Cancelled: 0 stored, 0 duplicates, 0 failed"); return 130; }
         int[] counts = new int[3]; // created, duplicate, failed
+        int[] consecutiveUploadFailures = {0};
         boolean[] serviceFailed = {false};
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NEVER).build()) {
@@ -114,6 +115,7 @@ public final class UploadCli {
                     }
                     long started = System.nanoTime();
                     boolean checking = false;
+                    boolean uploading = false;
                     try {
                         if (actions.check() != null) {
                             out.printf("Checking %s (%d bytes)%n", directory.relativize(file), attrs.size());
@@ -127,12 +129,13 @@ public final class UploadCli {
                             var builder = HttpRequest.newBuilder(target).timeout(Duration.ofMinutes(2)).GET();
                             if (token != null) builder.header("Authorization", "Bearer " + token);
                             checking = true;
-                            int status = send(client, builder.build()).statusCode();
+                            int status = checkWithRetry(client, builder.build(), out).statusCode();
                             if (status != 200 && status != 204)
                                 throw new IOException("Duplicate check returned HTTP " + status + "; stopping before any further uploads");
                             checking = false;
                             if (status == 200) {
                                 counts[1]++;
+                                consecutiveUploadFailures[0] = 0;
                                 out.println("Already present (skipped upload)");
                                 return cancelled.get() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
                             }
@@ -147,9 +150,13 @@ public final class UploadCli {
                                 .POST(publisher);
                         if (token != null) builder.header("Authorization", "Bearer " + token);
                         HttpRequest request = builder.build();
+                        uploading = true;
                         HttpResponse<Void> response = send(client, request);
-                        if (response.statusCode() == 201) { counts[0]++; out.println("Stored"); }
-                        else if (response.statusCode() == 200) { counts[1]++; out.println("Already present"); }
+                        if (response.statusCode() == 201) {
+                            counts[0]++; consecutiveUploadFailures[0] = 0; out.println("Stored");
+                        } else if (response.statusCode() == 200) {
+                            counts[1]++; consecutiveUploadFailures[0] = 0; out.println("Already present");
+                        }
                         else {
                             counts[2]++;
                             out.printf(Locale.ROOT, "Failed: HTTP %d (after %.1f seconds)%n",
@@ -157,10 +164,13 @@ public final class UploadCli {
                             if (response.statusCode() == 401 || response.statusCode() == 403) {
                                 serviceFailed[0] = true; out.println("Upload access refused. Check the credential before retrying.");
                             } else if (response.statusCode() == 404 || response.statusCode() == 405
-                                    || response.statusCode() == 429 || response.statusCode() >= 500
+                                    || response.statusCode() == 429 || response.statusCode() > 500
                                     || response.statusCode() >= 300 && response.statusCode() < 400) {
                                 serviceFailed[0] = true;
                                 out.println("Stopping: upload service unavailable, rate limited or action no longer valid. Check the service before retrying.");
+                            } else {
+                                serviceFailed[0] = !continueAfterUploadFailure(client, base, token, actions,
+                                        consecutiveUploadFailures, out, response.statusCode() == 500);
                             }
                         }
                     } catch (CancellationException e) {
@@ -175,6 +185,9 @@ public final class UploadCli {
                             if (checking) {
                                 serviceFailed[0] = true;
                                 out.println("Stopping: duplicate check failed. Check the service before retrying.");
+                            } else if (uploading) {
+                                serviceFailed[0] = !continueAfterUploadFailure(client, base, token, actions,
+                                        consecutiveUploadFailures, out, true);
                             }
                         }
                     } finally { inFlight = null; }
@@ -252,6 +265,74 @@ public final class UploadCli {
         // Close the race between starting a request and a concurrent cancel().
         if (cancelled.get()) future.cancel(true);
         return future.get();
+    }
+
+    private boolean continueAfterUploadFailure(HttpClient client, URI base, String token, UploadActions actions,
+                                               int[] consecutiveFailures, PrintStream out, boolean recheck) {
+        if (++consecutiveFailures[0] >= 3) {
+            out.println("Stopping: 3 consecutive upload failures. Failed files were not retried.");
+            return false;
+        }
+        if (cancelled.get()) return false;
+        if (recheck) {
+            out.println("Rechecking advertised upload access before continuing; the failed POST will not be replayed.");
+            try {
+                var request = HttpRequest.newBuilder(base.resolve("/api")).timeout(Duration.ofSeconds(15)).GET();
+                if (token != null) request.header("Authorization", "Bearer " + token);
+                var response = send(client, request.build());
+                if (response.statusCode() != 200)
+                    throw new IOException("Discovery returned HTTP " + response.statusCode());
+                if (!actions.upload().equals(action(response, base, "upload", "POST"))
+                        || !java.util.Objects.equals(actions.check(), action(response, base, "check-upload", "GET")))
+                    throw new IOException("Advertised upload actions changed or are no longer available");
+            } catch (IOException | ExecutionException failure) {
+                if (!cancelled.get())
+                    out.println("Stopping: upload service unavailable or access could not be revalidated: " + failure.getMessage());
+                return false;
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                cancel();
+                return false;
+            } catch (CancellationException cancelledRequest) {
+                cancel();
+                return false;
+            }
+        }
+        if (cancelled.get()) return false;
+        out.println("Skipping failed file (" + consecutiveFailures[0]
+                + "/3 consecutive upload failures); continuing with the next file.");
+        return true;
+    }
+
+    private HttpResponse<Void> checkWithRetry(HttpClient client, HttpRequest request, PrintStream out)
+            throws InterruptedException, ExecutionException {
+        for (int attempt = 0; ; attempt++) {
+            if (cancelled.get()) throw new CancellationException();
+            try {
+                return send(client, request);
+            } catch (ExecutionException failure) {
+                if (cancelled.get()) throw new CancellationException();
+                if (attempt == 2 || !transientConnectionFailure(failure)) throw failure;
+                int delaySeconds = attempt + 1;
+                out.println("Retrying duplicate check after a connection failure (" + delaySeconds
+                        + "/2) in " + delaySeconds + "s; no audio uploaded.");
+                for (int remaining = delaySeconds * 10; remaining > 0; remaining--) {
+                    if (cancelled.get()) throw new CancellationException();
+                    Thread.sleep(100);
+                }
+            }
+        }
+    }
+
+    private static boolean transientConnectionFailure(Throwable failure) {
+        boolean transientFailure = false;
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof javax.net.ssl.SSLException || cause instanceof ProtocolException) return false;
+            if (cause instanceof SocketException || cause instanceof SocketTimeoutException
+                    || cause instanceof HttpTimeoutException || cause instanceof EOFException)
+                transientFailure = true;
+        }
+        return transientFailure;
     }
 
     private String sha256(Path file) throws IOException {

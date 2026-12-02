@@ -79,7 +79,8 @@ public class StorageOperations {
             db.update("INSERT INTO pending_uploads VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", track.id(), track.filename(),
                     track.title(), track.artist(), track.album(), track.durationMs(), track.sizeBytes(), track.createdAt(),
                     temp.getFileName().toString());
-            finishUpload(track, temp.getFileName().toString());
+            if (!finishUpload(track, temp.getFileName().toString()))
+                throw new UploadFailedException();
         }
     }
 
@@ -111,12 +112,15 @@ public class StorageOperations {
         db.update("DELETE FROM pending_deletions WHERE id = ?", id);
     }
 
-    private void finishUpload(Track track, String name) throws IOException {
+    private boolean finishUpload(Track track, String name) throws IOException {
         if (!name.matches("upload-[0-9]+\\.part")) throw new IOException("Invalid upload staging name; preserving operation");
         Path temp = staging.resolve(name);
         Path destination = path(track.id());
         if (!matches(destination, track)) {
-            if (!matches(temp, track)) throw new IOException("Unrecoverable upload " + track.id() + "; files preserved for investigation");
+            if (!matches(temp, track)) {
+                discardFailedUpload(track, name, temp);
+                return false;
+            }
             if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) quarantine(destination);
             Files.move(temp, destination, StandardCopyOption.ATOMIC_MOVE);
         }
@@ -128,6 +132,42 @@ public class StorageOperations {
             db.update("DELETE FROM pending_uploads WHERE id = ?", track.id());
         });
         Files.deleteIfExists(temp);
+        return true;
+    }
+
+    private void discardFailedUpload(Track track, String name, Path temp) throws IOException {
+        String prefix = UUID.randomUUID() + "-" + track.id();
+        Path evidence = quarantine.resolve(prefix + ".properties");
+        var record = new Properties();
+        record.setProperty("state", "FAILED");
+        record.setProperty("failed_at", java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).toString());
+        record.setProperty("id", track.id());
+        record.setProperty("filename", track.filename());
+        record.setProperty("title", track.title());
+        if (track.artist() != null) record.setProperty("artist", track.artist());
+        if (track.album() != null) record.setProperty("album", track.album());
+        record.setProperty("duration_ms", Long.toString(track.durationMs()));
+        record.setProperty("size_bytes", Long.toString(track.sizeBytes()));
+        record.setProperty("created_at", track.createdAt().toString());
+        record.setProperty("staging_name", name);
+        record.setProperty("reason", "Missing or mismatched staged audio; no valid destination");
+        Path rejected = quarantine.resolve(prefix + "-" + name);
+        boolean exists;
+        try {
+            var attributes = Files.readAttributes(temp, java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!attributes.isRegularFile()) throw new IOException("Unexpected upload staging path; preserving operation");
+            exists = true;
+        } catch (NoSuchFileException missing) { exists = false; }
+        if (exists) record.setProperty("quarantined_file", rejected.getFileName().toString());
+        try (var writer = Files.newBufferedWriter(evidence, StandardOpenOption.CREATE_NEW)) {
+            record.store(writer, "Failed upload; excluded from the catalogue and eligible for re-upload");
+        }
+        try (var file = FileChannel.open(evidence, StandardOpenOption.WRITE)) { file.force(true); }
+        if (exists) Files.move(temp, rejected, StandardCopyOption.ATOMIC_MOVE);
+        db.update("DELETE FROM pending_uploads WHERE id = ?", track.id());
+        org.slf4j.LoggerFactory.getLogger(StorageOperations.class).error(
+                "Upload {} failed integrity validation; pending intent cleared, evidence in {}. A new upload is allowed.",
+                track.id(), evidence.getFileName());
     }
 
     void recover() throws IOException {
@@ -165,8 +205,10 @@ public class StorageOperations {
     }
 
     static boolean matches(Path file, Track track) throws IOException {
-        return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && Files.size(file) == track.sizeBytes()
-                && sha256(file).equals(track.id());
+        java.nio.file.attribute.BasicFileAttributes attributes;
+        try { attributes = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS); }
+        catch (NoSuchFileException missing) { return false; }
+        return attributes.isRegularFile() && attributes.size() == track.sizeBytes() && sha256(file).equals(track.id());
     }
 
     static String sha256(Path file) throws IOException {
@@ -182,4 +224,10 @@ public class StorageOperations {
     }
 
     private record PendingUpload(Track track, String name) {}
+
+    static final class UploadFailedException extends IOException {
+        UploadFailedException() {
+            super("Upload failed integrity validation; not stored. It can be uploaded again.");
+        }
+    }
 }

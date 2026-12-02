@@ -107,6 +107,120 @@ class UploadCliTest {
         } finally { server.stop(0); }
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {200, 204})
+    void hashPreflightRetriesConnectionFailureBeforeDecidingWhetherToUpload(int status) throws Exception {
+        Files.writeString(dir.resolve("track.mp3"), "audio");
+        AtomicInteger uploads = new AtomicInteger(), recovered = new AtomicInteger();
+        var server = retryPreflightServer(uploads, exchange -> {
+            assertEquals("GET", exchange.getRequestMethod());
+            assertEquals("Bearer " + "a".repeat(64), exchange.getRequestHeaders().getFirst("Authorization"));
+            if (recovered.get() != 0) exchange.sendResponseHeaders(status, -1);
+            exchange.close();
+        });
+        try {
+            var output = new ByteArrayOutputStream();
+            var out = new PrintStream(output) {
+                @Override public void println(String message) {
+                    super.println(message);
+                    if (message.startsWith("Retrying duplicate check")) {
+                        assertEquals(0, uploads.get());
+                        recovered.set(1);
+                    }
+                }
+            };
+            assertEquals(0, new UploadCli().run(dir, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    out, "a".repeat(64)));
+            assertTrue(output.toString().contains("Retrying duplicate check"));
+            assertEquals(status == 204 ? 1 : 0, uploads.get());
+            assertTrue(output.toString().contains(status == 204
+                    ? "Finished: 1 stored, 0 duplicates, 0 failed" : "Finished: 0 stored, 1 duplicates, 0 failed"));
+        } finally { server.stop(0); }
+    }
+
+    @Test void hashPreflightStopsAfterTwoConnectionRetriesWithoutUploading() throws Exception {
+        Files.writeString(dir.resolve("track.mp3"), "audio");
+        AtomicInteger uploads = new AtomicInteger();
+        var server = retryPreflightServer(uploads, exchange -> exchange.close());
+        try {
+            var output = new ByteArrayOutputStream();
+            assertEquals(1, new UploadCli().run(dir, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    new PrintStream(output), "a".repeat(64)));
+            assertEquals(2, output.toString().lines().filter(line -> line.startsWith("Retrying duplicate check")).count());
+            assertEquals(0, uploads.get());
+            assertTrue(output.toString().contains("Stopping: duplicate check failed"));
+            assertTrue(output.toString().contains("Finished: 0 stored, 0 duplicates, 1 failed"));
+        } finally { server.stop(0); }
+    }
+
+    @Test void cancellingHashPreflightBackoffDoesNotRetryOrUpload() throws Exception {
+        Files.writeString(dir.resolve("track.mp3"), "audio");
+        AtomicInteger uploads = new AtomicInteger(), checks = new AtomicInteger();
+        var backoff = new CountDownLatch(1);
+        var server = retryPreflightServer(uploads, exchange -> { checks.incrementAndGet(); exchange.close(); });
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var cli = new UploadCli();
+            var output = new ByteArrayOutputStream();
+            var out = new PrintStream(output) {
+                @Override public void println(String message) {
+                    super.println(message);
+                    if (message.startsWith("Retrying duplicate check")) backoff.countDown();
+                }
+            };
+            var result = worker.submit(() -> cli.run(dir, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    out, "a".repeat(64)));
+            try {
+                assertTrue(backoff.await(5, TimeUnit.SECONDS));
+                int beforeCancel = checks.get();
+                cli.cancel();
+                assertEquals(130, result.get(2, TimeUnit.SECONDS));
+                assertEquals(beforeCancel, checks.get());
+                assertEquals(0, uploads.get());
+                assertTrue(output.toString().contains("Cancelled: 0 stored, 0 duplicates, 0 failed"));
+            } finally { cli.cancel(); }
+        } finally { server.stop(0); }
+    }
+
+    @Test void uploadConnectionFailureIsNotReplayed() throws Exception {
+        Files.writeString(dir.resolve("track.mp3"), "audio");
+        AtomicInteger uploads = new AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api", exchange -> {
+            exchange.getResponseHeaders().add("Link", "</receive>; rel=\"upload\"; method=\"POST\"");
+            exchange.getResponseHeaders().add("Link", "</check>; rel=\"check-upload\"; method=\"GET\"");
+            exchange.sendResponseHeaders(200, -1); exchange.close();
+        });
+        server.createContext("/check", exchange -> { exchange.sendResponseHeaders(204, -1); exchange.close(); });
+        server.createContext("/receive", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            uploads.incrementAndGet(); exchange.close();
+        });
+        server.start();
+        try {
+            var output = new ByteArrayOutputStream();
+            assertEquals(1, new UploadCli().run(dir, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    new PrintStream(output), "a".repeat(64)));
+            assertEquals(1, uploads.get());
+            assertFalse(output.toString().contains("Retrying duplicate check"));
+        } finally { server.stop(0); }
+    }
+
+    private HttpServer retryPreflightServer(AtomicInteger uploads, com.sun.net.httpserver.HttpHandler check) throws IOException {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api", exchange -> {
+            exchange.getResponseHeaders().add("Link", "</receive>; rel=\"upload\"; method=\"POST\"");
+            exchange.getResponseHeaders().add("Link", "</check>; rel=\"check-upload\"; method=\"GET\"");
+            exchange.sendResponseHeaders(200, -1); exchange.close();
+        });
+        server.createContext("/check", check);
+        server.createContext("/receive", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            uploads.incrementAndGet(); exchange.sendResponseHeaders(201, -1); exchange.close();
+        });
+        server.start();
+        return server;
+    }
+
     @Test void hashPreflightRejectsCrossOriginActionBeforeUploading() throws Exception {
         Files.writeString(dir.resolve("track.mp3"), "audio");
         AtomicInteger uploads = new AtomicInteger();
@@ -441,5 +555,100 @@ class UploadCliTest {
             assertTrue(output.toString().contains("Stopping: upload service unavailable"));
             assertTrue(output.toString().contains("Finished: 0 stored, 0 duplicates, 1 failed"));
         } finally { server.stop(0); }
+    }
+
+    @Test void upload500SkipsFileAfterRevalidationWithoutReplayingPost() throws Exception {
+        Files.writeString(dir.resolve("first.mp3"), "one");
+        Files.writeString(dir.resolve("second.mp3"), "two");
+        AtomicInteger uploads = new AtomicInteger(), discovery = new AtomicInteger();
+        var server = uploadFailureServer(discovery, new AtomicInteger(200), exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            exchange.sendResponseHeaders(uploads.incrementAndGet() == 1 ? 500 : 201, -1); exchange.close();
+        });
+        try {
+            var output = new ByteArrayOutputStream();
+            assertEquals(1, new UploadCli().run(dir, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    new PrintStream(output), "a".repeat(64)));
+            assertEquals(2, uploads.get());
+            assertEquals(2, discovery.get());
+            assertTrue(output.toString().contains("Skipping failed file"));
+            assertTrue(output.toString().contains("Finished: 1 stored, 0 duplicates, 1 failed"));
+        } finally { server.stop(0); }
+    }
+
+    @Test void uploadFailuresStopAtThreeConsecutiveFailedFiles() throws Exception {
+        for (int i = 0; i < 4; i++) Files.writeString(dir.resolve("track" + i + ".mp3"), "audio");
+        AtomicInteger uploads = new AtomicInteger(), discovery = new AtomicInteger();
+        var server = uploadFailureServer(discovery, new AtomicInteger(200), exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            uploads.incrementAndGet(); exchange.sendResponseHeaders(500, -1); exchange.close();
+        });
+        try {
+            var output = new ByteArrayOutputStream();
+            assertEquals(1, new UploadCli().run(dir, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    new PrintStream(output), "a".repeat(64)));
+            assertEquals(3, uploads.get());
+            assertEquals(3, discovery.get());
+            assertTrue(output.toString().contains("Stopping: 3 consecutive upload failures"));
+            assertTrue(output.toString().contains("Finished: 0 stored, 0 duplicates, 3 failed"));
+        } finally { server.stop(0); }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 201})
+    void successfulUploadResetsConsecutiveFailureCount(int success) throws Exception {
+        for (int i = 0; i < 5; i++) Files.writeString(dir.resolve("track" + i + ".mp3"), "audio");
+        AtomicInteger uploads = new AtomicInteger(), discovery = new AtomicInteger();
+        var server = uploadFailureServer(discovery, new AtomicInteger(200), exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            exchange.sendResponseHeaders(uploads.incrementAndGet() == 3 ? success : 500, -1); exchange.close();
+        });
+        try {
+            var output = new ByteArrayOutputStream();
+            assertEquals(1, new UploadCli().run(dir, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    new PrintStream(output), "a".repeat(64)));
+            assertEquals(5, uploads.get());
+            assertFalse(output.toString().contains("Stopping: 3 consecutive"));
+            assertTrue(output.toString().contains(success == 201
+                    ? "Finished: 1 stored, 0 duplicates, 4 failed" : "Finished: 0 stored, 1 duplicates, 4 failed"));
+        } finally { server.stop(0); }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {401, 503})
+    void upload500StopsWhenAccessOrServiceRevalidationFails(int unavailable) throws Exception {
+        Files.writeString(dir.resolve("first.mp3"), "one");
+        Files.writeString(dir.resolve("second.mp3"), "two");
+        AtomicInteger uploads = new AtomicInteger(), discovery = new AtomicInteger(), discoveryStatus = new AtomicInteger(200);
+        var server = uploadFailureServer(discovery, discoveryStatus, exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            uploads.incrementAndGet(); discoveryStatus.set(unavailable);
+            exchange.sendResponseHeaders(500, -1); exchange.close();
+        });
+        try {
+            var output = new ByteArrayOutputStream();
+            assertEquals(1, new UploadCli().run(dir, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    new PrintStream(output), "a".repeat(64)));
+            assertEquals(1, uploads.get());
+            assertEquals(2, discovery.get());
+            assertTrue(output.toString().contains("Discovery returned HTTP " + unavailable));
+            assertTrue(output.toString().contains("Finished: 0 stored, 0 duplicates, 1 failed"));
+        } finally { server.stop(0); }
+    }
+
+    private HttpServer uploadFailureServer(AtomicInteger discovery, AtomicInteger discoveryStatus,
+                                           com.sun.net.httpserver.HttpHandler upload) throws IOException {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api", exchange -> {
+            assertEquals("Bearer " + "a".repeat(64), exchange.getRequestHeaders().getFirst("Authorization"));
+            discovery.incrementAndGet();
+            exchange.getResponseHeaders().add("Link", "</receive>; rel=\"upload\"; method=\"POST\"");
+            exchange.getResponseHeaders().add("Link", "</check>; rel=\"check-upload\"; method=\"GET\"");
+            exchange.sendResponseHeaders(discoveryStatus.get(), -1); exchange.close();
+        });
+        server.createContext("/check", exchange -> { exchange.sendResponseHeaders(204, -1); exchange.close(); });
+        server.createContext("/receive", upload);
+        server.start();
+        return server;
     }
 }
