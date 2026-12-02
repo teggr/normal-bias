@@ -116,6 +116,14 @@ public class TrackStore {
         return find(id).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Track not found"));
     }
 
+    public boolean uploadPresent(String sha256) throws IOException {
+        if (!sha256.matches("[a-f0-9]{64}")) throw error(HttpStatus.BAD_REQUEST, "Expected a lowercase SHA-256");
+        try (var coordination = coordinate()) {
+            var existing = find(sha256);
+            return existing.isPresent() && StorageOperations.matches(path(existing.get()), existing.get());
+        }
+    }
+
     private Optional<Track> find(String id) {
         return db.query("SELECT * FROM tracks WHERE id = ?", ROW, id).stream().findFirst();
     }

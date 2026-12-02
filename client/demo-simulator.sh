@@ -41,7 +41,7 @@ if [[ "${NORMALBIAS_DEMO_ARTWORK:-0}" == 1 ]]; then
     done
 fi
 origin="http://127.0.0.1:$port"
-java -jar "$repo_dir/api/target/normal-bias-api-0.1.2-SNAPSHOT.jar" \
+java -jar "$repo_dir/api/target/normal-bias-api-0.1.3.jar" \
     --server.address=127.0.0.1 --server.port="$port" --normalbias.auth.mode=demo --normalbias.data-dir="$work_dir/data" --normalbias.artwork.background-enabled=false > "$work_dir/api.log" 2>&1 &
 api_pid=$!
 ready=false
@@ -56,6 +56,6 @@ for ((attempt=0; attempt<60; attempt++)); do
     sleep 0.5
 done
 if [[ "$ready" != true ]]; then cat "$work_dir/api.log" >&2; exit 1; fi
-java -jar "$repo_dir/cli/target/normal-bias-cli-0.1.2-SNAPSHOT.jar" "$work_dir/music" "$origin"
+java -jar "$repo_dir/cli/target/normal-bias-cli-0.1.3.jar" "$work_dir/music" "$origin"
 printf 'Starting simulator with a disposable synthetic library at %s\n' "$origin"
 NORMALBIAS_API_ORIGIN="$origin" "$client_dir/run-simulator.sh" "$@"

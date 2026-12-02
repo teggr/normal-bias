@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise a built image with disposable data; no registry push or deployment."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import secrets
@@ -81,9 +82,14 @@ try:
     assert status == 200
     bearer = {'Authorization': 'Bearer ' + json.loads(body)['token']}
     tone = (repo / 'api/src/test/resources/tone.mp3').read_bytes()
+    status, body = request('/api', headers=bearer)
+    assert status == 200
+    check = json.loads(body)['_links']['check-upload']['href'] + '?sha256=' + hashlib.sha256(tone).hexdigest()
+    assert request(check, headers=bearer) == (204, b'')
     status, body = request('/api/tracks?filename=synthetic.mp3', 'POST', tone,
                            {**bearer, 'Content-Type': 'audio/mpeg'})
     assert status == 201
+    assert request(check, headers=bearer) == (200, b'')
     track = json.loads(body)
     grant_link = track['_links']['playback-grant']['href']
     status, body = request(grant_link, 'POST', headers=bearer)
@@ -98,8 +104,9 @@ try:
     status, body = request('/api/tracks', headers=bearer)
     assert status == 200
     assert json.loads(body)['total'] == 1
+    assert request(check, headers=bearer) == (200, b'')
     assert request(audio_link, headers={'Range': 'bytes=32-63'}) == (206, tone[32:64])
-    print('PASS: root-owned data volume, web assets, readiness, auth, admin socket, upload, scoped Range and restart persistence')
+    print('PASS: root-owned data volume, web assets, readiness, auth, admin socket, hash preflight, upload, scoped Range and restart persistence')
 finally:
     subprocess.run([args.engine, 'rm', '-f', name], capture_output=True)
     subprocess.run([args.engine, 'volume', 'rm', volume], capture_output=True)

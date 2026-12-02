@@ -52,6 +52,7 @@ traefik:
   args:
     entryPoints.web.address: ":80"
     entryPoints.websecure.address: ":443"
+    entryPoints.websecure.transport.respondingTimeouts.readTimeout: "30m"
     entryPoints.web.http.redirections.entryPoint.to: "websecure"
     entryPoints.web.http.redirections.entryPoint.scheme: "https"
     entryPoints.web.http.redirections.entrypoint.permanent: true

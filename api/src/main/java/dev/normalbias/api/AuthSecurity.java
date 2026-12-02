@@ -110,6 +110,7 @@ class AuthSecurity {
                                     && Set.of("GET", "HEAD").contains(ctx.getRequest().getMethod())))
                     .requestMatchers(HttpMethod.POST, "/api/tracks/*/playback-grants").access((auth, ctx) -> decision(auth.get(), Action.LISTEN))
                     .requestMatchers(HttpMethod.POST, "/api/tracks").access((auth, ctx) -> decision(auth.get(), Action.UPLOAD))
+                    .requestMatchers(HttpMethod.GET, "/api/uploads/check").access((auth, ctx) -> decision(auth.get(), Action.UPLOAD))
                     .requestMatchers(HttpMethod.PATCH, "/api/tracks/*").access((auth, ctx) -> decision(auth.get(), Action.MANAGE))
                     .requestMatchers(HttpMethod.DELETE, "/api/tracks/*").access((auth, ctx) -> decision(auth.get(), Action.MANAGE))
                     .requestMatchers(HttpMethod.GET, "/api/tracks", "/api/tracks/**", "/api/library/**", "/api/album-artwork/revision").access((auth, ctx) -> decision(auth.get(), Action.LISTEN))

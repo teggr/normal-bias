@@ -33,7 +33,7 @@ class PrivateDemoTest {
     @Test void httpListeningUsesDirectAudioWithoutAdvertisingAccountOrManagementActions() throws Exception {
         var discovery = json.readTree(mvc.perform(get("/api")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
         assertFalse(discovery.path("authRequired").asBoolean());
-        for (String relation : List.of("device-login", "browser-login", "upload", "start-inspection", "logout"))
+        for (String relation : List.of("device-login", "browser-login", "upload", "check-upload", "start-inspection", "logout"))
             assertFalse(discovery.path("_links").has(relation), relation);
         String songs = discovery.path("_links").path("songs").path("href").asText();
         assertEquals("/api/tracks", songs);
@@ -58,6 +58,7 @@ class PrivateDemoTest {
         mvc.perform(patch(path).contentType("application/json").content("{}" )).andExpect(status().isUnauthorized());
         mvc.perform(delete(path)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/session")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/uploads/check?sha256=" + track.id())).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/inspections/unknown")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/album-artwork/suggestions/" + track.id())).andExpect(status().isUnauthorized());
     }

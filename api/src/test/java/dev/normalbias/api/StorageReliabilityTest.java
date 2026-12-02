@@ -3,6 +3,8 @@ package dev.normalbias.api;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
 
@@ -22,11 +24,15 @@ class StorageReliabilityTest {
     }
 
     Track track() throws IOException {
+        return track(tone);
+    }
+
+    Track track(byte[] audio) throws IOException {
         Path file = root.resolve("fixture.mp3");
-        Files.write(file, tone);
+        Files.write(file, audio);
         String id = StorageOperations.sha256(file);
         Files.delete(file);
-        return new Track(id, "tone.mp3", "Edited title", "Artist", "Album", 1000, tone.length,
+        return new Track(id, "tone.mp3", "Edited title", "Artist", "Album", 1000, audio.length,
                 OffsetDateTime.parse("2026-11-18T00:00:00Z"));
     }
 
@@ -36,10 +42,14 @@ class StorageReliabilityTest {
     }
 
     void prepare(Fixture fixture, Track track) throws IOException {
+        prepare(fixture, track, tone, "upload-101.part");
+    }
+
+    void prepare(Fixture fixture, Track track, byte[] audio, String name) throws IOException {
         Files.createDirectories(root.resolve("music/staging"));
-        Files.write(root.resolve("music/staging/upload-101.part"), tone);
+        Files.write(root.resolve("music/staging/" + name), audio);
         fixture.db.update("INSERT INTO pending_uploads VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", track.id(), track.filename(), track.title(),
-                track.artist(), track.album(), track.durationMs(), track.sizeBytes(), track.createdAt(), "upload-101.part");
+                track.artist(), track.album(), track.durationMs(), track.sizeBytes(), track.createdAt(), name);
     }
 
     @Test void freshMigrationsRepeatAndChecksumDriftIsRejected() throws Exception {
@@ -77,17 +87,139 @@ class StorageReliabilityTest {
         }
     }
 
-    @Test void corruptPendingUploadFailsWithoutDiscardingEvidence() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"missing", "wrong-size", "wrong-hash"})
+    void unrecoverableUploadIsQuarantinedAndDoesNotBlockRecoveryOrReupload(String damage) throws Exception {
         Track track = track();
+        byte[] other = tone.clone(); other[other.length - 1] ^= 1;
+        Track recoverable = track(other);
         try (var fixture = new Fixture(root, true)) {
             prepare(fixture, track);
-            Files.writeString(root.resolve("music/staging/upload-101.part"), "damaged");
+            Path file = root.resolve("music/staging/upload-101.part");
+            switch (damage) {
+                case "missing" -> Files.delete(file);
+                case "wrong-size" -> Files.writeString(file, "damaged");
+                case "wrong-hash" -> Files.write(file, new byte[tone.length]);
+            }
+            prepare(fixture, recoverable, other, "upload-102.part");
         }
         try (var fixture = new Fixture(root, true)) {
-            assertThrows(IOException.class, fixture::operations);
-            assertEquals("damaged", Files.readString(root.resolve("music/staging/upload-101.part")));
-            assertEquals(1, fixture.db.queryForObject("SELECT COUNT(*) FROM pending_uploads", Integer.class));
+            var operations = fixture.operations();
+            assertFalse(Files.exists(root.resolve("music/staging/upload-101.part")));
+            assertEquals(0, fixture.db.queryForObject("SELECT COUNT(*) FROM pending_uploads", Integer.class));
+            assertEquals(1, fixture.db.queryForObject("SELECT COUNT(*) FROM tracks", Integer.class));
+            assertArrayEquals(other, Files.readAllBytes(operations.path(recoverable.id())));
+            Properties failed = failedRecord();
+            assertEquals("FAILED", failed.getProperty("state"));
+            assertEquals(track.id(), failed.getProperty("id"));
+            assertEquals("upload-101.part", failed.getProperty("staging_name"));
+            if (damage.equals("missing")) assertNull(failed.getProperty("quarantined_file"));
+            else {
+                byte[] rejected = Files.readAllBytes(root.resolve("music/quarantine").resolve(failed.getProperty("quarantined_file")));
+                assertArrayEquals(damage.equals("wrong-size") ? "damaged".getBytes(StandardCharsets.UTF_8)
+                        : new byte[tone.length], rejected);
+            }
+            var store = new TrackStore(fixture.db, operations, 1048576);
+            assertFalse(store.uploadPresent(track.id()));
+            assertTrue(store.upload(new ByteArrayInputStream(tone), "retry.mp3", tone.length).created());
+            assertTrue(store.uploadPresent(track.id()));
+        }
+        try (var fixture = new Fixture(root, true)) {
+            fixture.operations();
+            assertEquals(2, fixture.db.queryForObject("SELECT COUNT(*) FROM tracks", Integer.class));
+        }
+    }
+
+    @Test void liveIntegrityFailureReturnsExplicit500AndNextUploadOfSameContentSucceeds() throws Exception {
+        try (var fixture = new Fixture(root, true)) {
+            var corrupt = new java.util.concurrent.atomic.AtomicBoolean(true);
+            var operations = new StorageOperations(fixture.db, new DataSourceTransactionManager(fixture.source), fixture.directory) {
+                @Override void install(Track track, Path temp) throws IOException {
+                    if (corrupt.getAndSet(false)) {
+                        byte[] bytes = Files.readAllBytes(temp); bytes[bytes.length - 1] ^= 1;
+                        Files.write(temp, bytes);
+                    }
+                    super.install(track, temp);
+                }
+            };
+            var store = new TrackStore(fixture.db, operations, 1048576);
+            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                    .standaloneSetup(new TrackController(store, null, null)).build();
+            var response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .post("/api/tracks").contentType("audio/mpeg").content(tone)).andReturn().getResponse();
+            assertEquals(500, response.getStatus());
+            assertEquals("no-store", response.getHeader("Cache-Control"));
+            var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getContentAsString());
+            assertEquals("upload-integrity-failed", json.path("code").asText());
+            assertTrue(json.path("message").asText().contains("can be uploaded again"));
+            assertEquals("/api", json.path("_links").path("api").path("href").asText());
+            assertEquals(0, fixture.db.queryForObject("SELECT COUNT(*) FROM pending_uploads", Integer.class));
             assertEquals(0, fixture.db.queryForObject("SELECT COUNT(*) FROM tracks", Integer.class));
+            assertTrue(store.activeUploadNames().isEmpty());
+            assertTrue(store.upload(new ByteArrayInputStream(tone), "retry.mp3", tone.length).created());
+            assertTrue(store.uploadPresent(track().id()));
+        }
+    }
+
+    @Test void failedPendingRepairPreservesCommittedMetadataAndAllowsLaterRepair() throws Exception {
+        Track track = track();
+        try (var fixture = new Fixture(root, true)) {
+            fixture.operations();
+            insert(fixture, track);
+            Files.writeString(root.resolve("music/" + track.id() + ".mp3"), "original conflict");
+            prepare(fixture, track);
+            Files.writeString(root.resolve("music/staging/upload-101.part"), "failed repair");
+            var operations = fixture.operations();
+            assertEquals(track, fixture.db.queryForObject("SELECT * FROM tracks", TrackStore.ROW));
+            assertEquals("original conflict", Files.readString(operations.path(track.id())));
+            assertEquals(0, fixture.db.queryForObject("SELECT COUNT(*) FROM pending_uploads", Integer.class));
+            var store = new TrackStore(fixture.db, operations, 1048576);
+            assertFalse(store.upload(new ByteArrayInputStream(tone), "retry.mp3", tone.length).created());
+            assertEquals(track, store.get(track.id()));
+            assertArrayEquals(tone, Files.readAllBytes(operations.path(track.id())));
+        }
+    }
+
+    @Test void quarantineFailureRetainsPendingIntentAndStagedEvidence() throws Exception {
+        Track track = track();
+        try (var fixture = new Fixture(root, true)) {
+            var operations = fixture.operations();
+            prepare(fixture, track);
+            Files.writeString(root.resolve("music/staging/upload-101.part"), "damaged");
+            Files.delete(root.resolve("music/quarantine"));
+            Files.writeString(root.resolve("music/quarantine"), "not a directory");
+            assertThrows(IOException.class, operations::recover);
+            assertEquals(1, fixture.db.queryForObject("SELECT COUNT(*) FROM pending_uploads", Integer.class));
+            assertEquals("damaged", Files.readString(root.resolve("music/staging/upload-101.part")));
+        }
+    }
+
+    @Test void interruptedFailureCleanupKeepsEvidenceAndRecoveryClearsRemainingIntent() throws Exception {
+        Track track = track();
+        try (var fixture = new Fixture(root, true)) {
+            var operations = fixture.operations();
+            prepare(fixture, track);
+            Files.writeString(root.resolve("music/staging/upload-101.part"), "damaged");
+            fixture.db.execute("CREATE TRIGGER reject_cleanup BEFORE DELETE ON pending_uploads BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+            assertThrows(org.springframework.dao.DataAccessException.class, operations::recover);
+            assertEquals(1, fixture.db.queryForObject("SELECT COUNT(*) FROM pending_uploads", Integer.class));
+            Path evidence = root.resolve("music/quarantine").resolve(failedRecord().getProperty("quarantined_file"));
+            assertEquals("damaged", Files.readString(evidence));
+            fixture.db.execute("DROP TRIGGER reject_cleanup");
+            operations.recover();
+            assertEquals(0, fixture.db.queryForObject("SELECT COUNT(*) FROM pending_uploads", Integer.class));
+            assertEquals("damaged", Files.readString(evidence));
+            var store = new TrackStore(fixture.db, operations, 1048576);
+            assertTrue(store.upload(new ByteArrayInputStream(tone), "retry.mp3", tone.length).created());
+        }
+    }
+
+    private Properties failedRecord() throws IOException {
+        try (var files = Files.list(root.resolve("music/quarantine"))) {
+            Path record = files.filter(path -> path.toString().endsWith(".properties")).findFirst().orElseThrow();
+            var result = new Properties();
+            try (var reader = Files.newBufferedReader(record)) { result.load(reader); }
+            return result;
         }
     }
 
