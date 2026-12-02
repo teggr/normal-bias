@@ -1,5 +1,25 @@
 # Local device trial plan
 
+## iPhone refresh checkpoint — 2026-12-02
+
+The current cassette/login build is signed and installed over `dev.normalbias.client` on the connected iPhone 15 Plus / iOS 27.2.1. Its renewed profile was created **2026-12-02 11:28:13 UTC** and expires **2026-12-09 11:28:13 UTC**. The signed app and saved IPA both contain this profile. Earlier 4 December expiry statements describe superseded artifacts.
+
+Completed in this session:
+
+- [x] Verify the registered phone and enabled Developer Mode.
+- [x] Build the current cassette/login sources with Java 21/CN1 7.0.282; all 49 client tests pass.
+- [x] Verify all 18 approved icon slots, packaged login image/keyboard bridge, native build, signature and profile/entitlement consistency.
+- [x] Renew the profile using Apple's automatic-signing cache-refresh procedure; verify the later embedded expiry.
+- [x] Install the renewed build and refresh/verify the saved development IPA.
+
+Developer App trust/manual opening remain deferred at Robin's request. No launch was attempted; installation and host-side checks do not establish physical branding/login or signed-in, locked-screen audio/interruption acceptance. The initial automatic-signing build reused the old profile; backing up/removing only Normal Bias's eligible cached profile and rebuilding produced the new seven-day window. See the [renewal verification](verification.md#iphone-signing-profile-renewal--2026-12-02) for the exact procedure and results.
+
+Signed app: `client/target/iphone-refresh-20261202/DerivedData/Build/Products/Debug-iphoneos/NormalBias.app`; development IPA: `client/target/iphone-refresh-20261202/NormalBias-iphone-20261202.ipa`. Both are ignored local artifacts. Build/install commands and limits are recorded in [verification](verification.md#iphone-profile-and-branding-refresh--2026-12-02).
+
+The previously selected build origin remains `http://192.168.1.38:19545`. At this checkpoint the retained HTTPS19544 service is listening but the temporary Wi-Fi bridge on 19545 is stopped. No bridge/service restart is included while phone opening is deferred. Before later acceptance, recheck the Mac's private address, establish an authorised reachable transport and confirm the app's remembered Service address (which can override its bundled default). The historical bridge/startup evidence below does not establish present phone connectivity.
+
+Pending physical checks after trust/manual launch: cassette Home Screen and login appearance; secure-field hint and Previous/Next/Done behaviour; signed-in relaunch restoration; playing/paused seeking; grant renewal after expiry; locked next-track advance; calls/headphones/network interruption and recovery; a saved synthetic-only recording with actual phone sound. Earlier simulator results remain separate evidence.
+
 ## Branded local iOS builds — 2026-12-01
 
 The pinned native builder requires exactly 512×512 pixels at `client/common/icon.png`; the brand exporter supplies that compatibility input while retaining 1024px masters. After local source generation, `build-ios-trial.sh` invokes `prepare-ios-icons.py` to copy and validate the approved 18-slot iOS catalog into the generated project. Small slots remain upright and larger detailed slots retain the tilt. This post-generation step runs even when Maven reuses generated sources, and supports isolated client copies beneath this repository. See the [brand guide](../branding/icons/README.md) and dated verification for simulator results. It does not configure signing, install a physical app or submit a store build.
