@@ -42,6 +42,8 @@ def request(origin, path, method='GET', body=None, headers=None):
 
 
 def ready(name):
+    port = engine('port', name, '8080/tcp').splitlines()[0].rsplit(':', 1)[1]
+    origins[name] = 'http://127.0.0.1:' + port
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
         try:
@@ -57,8 +59,6 @@ def start(name):
     engine('run', '-d', '--name', name, '-p', '127.0.0.1::8080', '-v', volume + ':/var/lib/normal-bias',
            '-e', 'NORMALBIAS_ARTWORK_BACKGROUND_ENABLED=false', '-e', 'SERVER_SHUTDOWN=graceful',
            '-e', 'SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE=30s', args.image)
-    port = engine('port', name, '8080/tcp').splitlines()[0].rsplit(':', 1)[1]
-    origins[name] = 'http://127.0.0.1:' + port
     ready(name)
 
 

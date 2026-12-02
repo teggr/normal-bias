@@ -30,7 +30,7 @@ async function login(p){
    process.kill(pid,'SIGTERM');
    for(let i=0;i<100;i++){try{process.kill(pid,0);await wait(100)}catch{break}}
    log=fs.openSync(path.join(out,'installed-restart.log'),'a');
-   replacement=spawn('java',['-jar',path.resolve(__dirname,'../../../api/target/normal-bias-api-0.1.0-SNAPSHOT.jar'),'--spring.config.additional-location=file:'+config],{stdio:['ignore',log,log]});
+   replacement=spawn('java',['-jar',path.resolve(__dirname,'../../../api/target/normal-bias-api-0.1.2-SNAPSHOT.jar'),'--spring.config.additional-location=file:'+config],{stdio:['ignore',log,log]});
    fs.writeFileSync(path.join(out,'api.pid'),String(replacement.pid));
    async function ready(){return new Promise(resolve=>{const r=https.get(fixture.origin+'/api',{ca:fs.readFileSync(path.join(out,'tls.crt'))},response=>{response.resume();resolve(response.statusCode===200)});r.on('error',()=>resolve(false));r.setTimeout(1000,()=>{r.destroy();resolve(false)})})}
    let healthy=false;for(let i=0;i<150;i++){if(await ready()){healthy=true;break}await wait(100)}assert.ok(healthy,'Restarted fixture became healthy');

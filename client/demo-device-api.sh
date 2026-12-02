@@ -8,7 +8,7 @@ if [[ "$NORMALBIAS_API_ORIGIN" != http://* ]]; then
     printf 'This unauthenticated helper requires an explicit private HTTP origin; use the authentication fixture for HTTPS\n' >&2; exit 2
 fi
 for program in java ffmpeg curl; do command -v "$program" >/dev/null || { printf 'Missing %s\n' "$program" >&2; exit 2; }; done
-for module in api cli; do test -f "$repo_dir/$module/target/normal-bias-$module-0.1.0-SNAPSHOT.jar" || { printf 'Run mvn clean verify first\n' >&2; exit 2; }; done
+for module in api cli; do test -f "$repo_dir/$module/target/normal-bias-$module-0.1.2-SNAPSHOT.jar" || { printf 'Run mvn clean verify first\n' >&2; exit 2; }; done
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/normal-bias-device.XXXXXX")
 api_pid=
 cleanup() {
@@ -28,7 +28,7 @@ ffmpeg -v error -f lavfi -i 'aevalsrc=0.12*sin(2*PI*261.63*t)+0.07*sin(2*PI*392*
 start_api() {
     local host=$1 mode=$2 ready=false
     : > "$work_dir/api.log"
-    java -jar "$repo_dir/api/target/normal-bias-api-0.1.0-SNAPSHOT.jar" \
+    java -jar "$repo_dir/api/target/normal-bias-api-0.1.2-SNAPSHOT.jar" \
         --server.address="$host" --server.port="$trial_port" --normalbias.auth.mode="$mode" --normalbias.data-dir="$work_dir/data" --normalbias.artwork.background-enabled=false \
         --spring.web.resources.static-locations="file:$client_dir/target/web/" > "$work_dir/api.log" 2>&1 &
     api_pid=$!
@@ -42,9 +42,9 @@ start_api() {
 }
 # Upload through loopback, then restart the same disposable data on the selected private interface.
 start_api 127.0.0.1 demo
-java -jar "$repo_dir/cli/target/normal-bias-cli-0.1.0-SNAPSHOT.jar" "$work_dir/music" "http://127.0.0.1:$trial_port"
+java -jar "$repo_dir/cli/target/normal-bias-cli-0.1.2-SNAPSHOT.jar" "$work_dir/music" "http://127.0.0.1:$trial_port"
 if [[ -n "${NORMALBIAS_DEMO_MUSIC_DIR:-}" ]]; then
-    java -jar "$repo_dir/cli/target/normal-bias-cli-0.1.0-SNAPSHOT.jar" "$NORMALBIAS_DEMO_MUSIC_DIR" "http://127.0.0.1:$trial_port"
+    java -jar "$repo_dir/cli/target/normal-bias-cli-0.1.2-SNAPSHOT.jar" "$NORMALBIAS_DEMO_MUSIC_DIR" "http://127.0.0.1:$trial_port"
 fi
 kill "$api_pid"; wait "$api_pid" || true; api_pid=
 start_api "$trial_host" private-demo

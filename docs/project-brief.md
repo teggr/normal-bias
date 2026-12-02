@@ -1,5 +1,33 @@
 # Normal Bias: project brief and constraints
 
+## Release 0.1.1 and first deployment — 2026-12-01
+
+Published `teggr/normal-bias:0.1.1` and `latest` for `linux/amd64`, both at digest `sha256:05f189d56b603e34d218cdd443c6722f70e6c3c9aafaf8fd4e2cf5a03ada312b`, from release source `8781e4f891b1715649ee4472b6a8179687710b0a`. Robin deployed it using deploy4j; the root container is healthy on the dedicated local `/data` bind mount. Robin explicitly chose to retain root-owned host `/data` mode 755, accepting that other local users may read library data. The old UID-10001 container was stopped; a rollback needs a separate permissions transition.
+
+Traefik discovered the healthy router and started Porkbun DNS-01, but was still serving its default certificate while waiting for propagation at the time checked. Public DNS-over-HTTPS resolvers returned a TXT answer, whereas DNS queries from the host to the configured resolvers returned NXDOMAIN; the cause is not yet established. Trusted HTTPS, actual user login/import and the remaining production-readiness gaps are not verified. Both reactors advance to `0.1.2-SNAPSHOT`. See [deployment](deployment.md) and [verification](verification.md).
+
+On 2026-12-02 Robin authorised configuring a 40-minute Porkbun propagation timeout and rebooting shared Traefik. The new DNS-01 validation succeeded and trusted HTTPS `/up` returned 200. The shared-proxy configurations in the other projects must be aligned separately before they recreate it.
+
+## Root container runtime — authorised 2026-12-01
+
+For the requested `0.1.1` release and deployment, Robin chose to run the application container as root, like Storybook, rather than change host `/data` ownership. This permits writing the root-owned bind mount but reduces container isolation and creates root-owned library files; do not treat it as equivalent to the earlier non-root image. Mixed-UID overlap or rollback requires a separate permissions plan. The single-host local-filesystem and shared-lock constraints remain unchanged.
+
+## First host deployment investigation — 2026-12-01
+
+Robin reported deploying the `0.1.0` container and receiving a browser certificate error. Read-only host inspection found the Normal Bias container restarting because its `/data` bind mount was root-owned and not writable by UID 10001. Traefik filtered the unhealthy container and served its self-signed default certificate; its ACME store contained no certificate for `music.rebelcraft.dev`. The shared Traefik already has the Porkbun DNS-01 recursive-check settings used for Storybook. No host configuration, permissions, container or proxy was changed during this investigation; issuance and deployment acceptance remain open. See [verification](verification.md).
+
+## First image release — 2026-12-01
+
+Released `teggr/normal-bias:0.1.0` and `latest` to Docker Hub for `linux/amd64`, both at digest `sha256:882071ac2cc0f42688744c88d7df3f601210c94293e09175d535003189203541`, from release source `b4332185cbb88f35e973c6b7b5cedd8156876b59`. Both Maven reactors move to `0.1.1-SNAPSHOT` for subsequent development. Local image and shared-volume checks passed with synthetic data; no deployment or actual host/share acceptance was performed. The deployment-readiness gaps below remain open.
+
+## Tailnet release preparation — 2026-12-01
+
+Robin requested adapting the release and shared-proxy deployment setup from Articulate and Storybook Uploader. The intended origin is `https://music.rebelcraft.dev`; local operators build and push `teggr/normal-bias` images to Docker Hub. The deploy4j template targets the referenced host and its shared Traefik/Porkbun DNS-01 setup. Robin selected one host mount, `/data`, for the whole managed SQLite library; there is no separate import-source mount. Existing SQLite/locking requirements still require local filesystem semantics, not an SMB/NFS database. The image already supports this bind mount as UID/GID 10001, subject to host permissions.
+
+This is preparation only: no image publication, deployment, DNS change or shared-proxy restart was performed. Host `/data` availability and isolation, firewall/tailnet access, DNS, registry image and host acceptance remain unverified. TLS terminates at the shared proxy while application HTTP mode retains non-Secure browser cookies and loopback uploader compatibility; a trusted-proxy/secure-cookie design and backup/restore rehearsal remain deployment-readiness gates. See [deployment](deployment.md) and [verification](verification.md).
+
+Before the first image release, Robin chose to retain the revised deployment configuration: strict SSH host-key checking is disabled, and the explicit deploy4j readiness, retry and Docker stop-timeout settings have been removed. These are additional deployment-readiness gaps, not evidence that overlap or SSH identity is safe. The removed secrets example is not restored.
+
 ## SQLite deployment review publication — 2026-12-01
 
 Robin requested a PR for the deployment-preparation and SQLite-overlap increment. Published implementation commit `7c1c3ec` on `codex/sqlite-deployment-overlap`, based on main `04bbb4e`, in [PR #31](https://github.com/teggr/normal-bias/pull/31). The PR includes the deploy4j skill/configuration, API/web container, SQLite-only storage/coordination, tests and documentation. Personal music, SQLite libraries, credentials and generated runtimes remain ignored. Prior build/container evidence and the local SQLite service checkpoint remain as recorded; publication does not merge, deploy or restart services.

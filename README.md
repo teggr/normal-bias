@@ -36,7 +36,7 @@ These are actual application captures using a locally imported music collection.
 | Browser | Working listening client; local playback and desktop installed-app checks recorded. |
 | iPhone / iPad | Native builds and simulator checks recorded; some physical iPhone playback has been tested. Full physical authenticated/background/interruption acceptance remains open. |
 | CarPlay | Experimental Java prototype verified in the desktop head-unit renderer. Native signing/entitlement and runtime acceptance remain open. |
-| Hosting | API/web container and deploy4j configuration prepared for authenticated Tailscale HTTP. SQLite supports overlapping instances on one VPS; actual VPS deployment and backup/restore remain unfinished. |
+| Hosting | API/web image and deploy4j configuration prepared for the shared tailnet HTTPS proxy. SQLite supports overlapping instances on one host; readiness/SSH/proxy hardening, host acceptance and backup/restore remain unfinished. |
 
 Currently MP3-only, with a session-local queue capped at 200 tracks. Persistent playlists and offline music are not implemented. The service uses a shared SQLite catalogue on one host and local file storage. See the dated [verification record](docs/verification.md) for evidence and platform limits.
 
@@ -74,7 +74,7 @@ This demo is available only on the computer running it. For setup, troubleshooti
 
 For an enduring library, follow the [authenticated service setup](docs/authentication.md) to create an owner, configure storage and issue an upload credential. Then use the [directory uploader](docs/authentication.md#authenticated-uploader) to import MP3s and sign into the listening client. The [client guide](docs/client-poc.md) explains building and serving the browser app from the API’s origin.
 
-Authentication is required by default. Initial hosting is intended for Tailscale with HTTP; HTTPS enforcement is configurable. The uploader currently connects through loopback, so run it on the service host. Data is stored under `./data` unless configured otherwise. Demo libraries are temporary: do not use the quick demo for a collection you want to keep.
+Authentication is required by default. The prepared host route uses HTTPS through the existing tailnet proxy; application HTTPS enforcement is configurable, with the proxy/cookie limitation documented in the [deployment guide](docs/deployment.md). The uploader currently connects through loopback, so run it on the service host. Data is stored under `./data` unless configured otherwise. Demo libraries are temporary: do not use the quick demo for a collection you want to keep.
 
 Public hosting, backup/restore and native distribution are still development work. See [storage reliability](docs/storage-reliability.md) for migrations, recovery and online inspection.
 

@@ -1,6 +1,10 @@
 # Deployment preparation
 
-Prepared on 2026-12-01 for deployment **from another machine**. No VPS, Tailscale, registry credentials or remote deployment is configured by this change. The target is one VPS, overlapping API instances during replacement, durable SQLite/local music storage, authenticated HTTP over Tailscale. Cloudflare/object storage remains undecided.
+Prepared on 2026-12-01 for local image publication and deployment from another machine. The selected endpoint is `https://music.rebelcraft.dev` on the existing tailnet host shared with Articulate and Storybook Uploader. The target is one host, overlapping API instances during replacement, and durable SQLite/local music storage. Cloudflare/object storage remains undecided.
+
+The first image was subsequently published as `teggr/normal-bias:0.1.0` and `latest` for `linux/amd64`, digest `sha256:882071ac2cc0f42688744c88d7df3f601210c94293e09175d535003189203541`, from commit `b4332185cbb88f35e973c6b7b5cedd8156876b59`. Publication did not deploy it or validate the host; the readiness gates below still apply.
+
+The `0.1.1` image and `latest` were published for `linux/amd64` at digest `sha256:05f189d56b603e34d218cdd443c6722f70e6c3c9aafaf8fd4e2cf5a03ada312b`, from commit `8781e4f891b1715649ee4472b6a8179687710b0a`. Robin deployed `0.1.1`; its container and direct `/up` were healthy. Trusted HTTPS was initially blocked by DNS-01 propagation but subsequently succeeded as recorded below. Host `/data` remains root-owned mode 755 by explicit choice, exposing potentially readable data to other local users. The other readiness gates below still apply.
 
 ## Skill and tool version
 
@@ -19,21 +23,24 @@ jbang app install --name deploy4j dev.deploy4j:deploy4j-cli:0.0.6
 deploy4j --help
 ```
 
-The remaining examples use that alias. Consult its command help before use. Upstream configuration examples come from [Articulate](https://github.com/teggr/articulate/blob/main/config/deploy.yml) and [Yorkshire Golf](https://github.com/teggr/yorkshire-golf/blob/main/config/deploy.yml): prebuilt Spring Boot JAR, Java runtime image, registry credentials and persistent host volume. Normal Bias retains Java 21, required accounts, strict SSH host verification, tailnet-only HTTP and shared SQLite storage coordination. It does not copy those projects' public TLS routing or database settings.
+The remaining examples use that alias. Consult its command help before use. The proxy settings follow [Articulate](https://github.com/teggr/articulate/blob/main/config/deploy.yml) and [Storybook Uploader](https://github.com/teggr/storybook-uploader/blob/main/config/deploy.yml), which share one Traefik instance. Normal Bias retains Java 21, required accounts and shared SQLite storage coordination.
 
 ## Build the API and web image
 
-Use Java 21 for both `JAVA_HOME` and `PATH`, Maven, Bash, Python 3 and unzip as in the [client guide](client-poc.md). The container engine is needed only for image build/run. No Codename One cloud credentials are needed.
+Use a Linux or macOS environment with Java 21 for both `JAVA_HOME` and `PATH`, Maven, Bash, Python 3 and unzip as in the [client guide](client-poc.md). The root tests rely on POSIX permissions and Unix-domain sockets; native Windows is not a verified release-build environment. Use a Linux checkout with LF shell-script line endings if building through WSL. The container engine is needed only for image build/run. No Codename One cloud credentials are needed.
 
 ```sh
 ./scripts/prepare-container.sh
 docker build -t teggr/normal-bias:VERSION .
 python3 scripts/check-container.py --image teggr/normal-bias:VERSION
+python3 scripts/check-overlap.py --image teggr/normal-bias:VERSION
+docker login --username teggr
+docker push teggr/normal-bias:VERSION
 ```
 
-Replace `VERSION` with an immutable release/build identifier. The helper runs `mvn -B -ntp clean verify`, then `./client/build-web.sh` with headless AWT and stages `api.jar`, `uploader.jar` and the prepared web bundle in ignored `target/container/`. The root reactor remains API/CLI-only; ordinary Maven builds do not require Docker. The Docker context allowlist sends only these staged artifacts and the Dockerfile, excluding credentials, personal media, databases and native build outputs. Re-run the helper after any source change so API/web versions stay together.
+Replace `VERSION` with a unique, immutable release/build identifier, and use the same tag with deploy4j. Build from the intended committed source, record that commit and image digest for rollback, and never overwrite a released tag. The root and client are separate Maven reactors and currently both use `0.1.2-SNAPSHOT`; an image tag does not automatically change their Maven versions. The helper runs `mvn -B -ntp clean verify`, then `./client/build-web.sh` with headless AWT and stages `api.jar`, `uploader.jar` and the prepared web bundle in ignored `target/container/`. The root reactor remains API/CLI-only; ordinary Maven builds do not require Docker. The Docker context allowlist sends only these staged artifacts and the Dockerfile, excluding credentials, personal media, databases and native build outputs. Re-run the helper after any source change so API/web versions stay together. The check commands use disposable synthetic data; only push after they pass. Log in interactively or via a protected token, not a password in shell history. No GitHub Actions release, registry push or deployment happens automatically.
 
-The image uses `eclipse-temurin:21-jre-jammy`, installs curl for deploy4j's checks, and runs as UID/GID **10001:10001**. It serves the generated client and API on port **8080**, with static resources at `/app/web/` and durable data at `/var/lib/normal-bias`. `SERVER_ADDRESS=0.0.0.0` applies inside the container only; local Java defaults remain loopback. The uploader is `/app/uploader.jar`. Registry push/build automation is not installed by this preparation.
+Starting with the `0.1.1` release, the image uses `eclipse-temurin:21-jre-jammy`, installs curl for deploy4j's checks, and runs as **root (UID/GID 0:0)**, as Robin selected for the root-owned host bind mount. This reduces container isolation and creates root-owned library files. The earlier `0.1.0` image used UID/GID 10001. The image serves the generated client and API on port **8080**, with static resources at `/app/web/` and durable data at `/var/lib/normal-bias`. `SERVER_ADDRESS=0.0.0.0` applies inside the container only; local Java defaults remain loopback. The uploader is `/app/uploader.jar`. The image supports a host bind mount; it does not itself configure a network file share or alter host-directory ownership.
 
 Podman is also suitable for the local check:
 
@@ -42,60 +49,58 @@ podman build --format docker -t localhost/normal-bias:VERSION .
 python3 scripts/check-container.py --engine podman --image localhost/normal-bias:VERSION
 ```
 
-The check creates/removes its own container and volume, publishes a random loopback-only port, and uses only the committed synthetic MP3 fixture. It checks web bytes, non-root operation, anonymous readiness, catalogue denial, local admin bootstrap, authenticated upload, track-scoped Range and persistence across a stop/start. It does not deploy, push, or touch retained services. Match the image architecture to the VPS; a local arm64 test does not establish an amd64 build.
+The check creates/removes its own container and root-owned mode-755 volume, publishes a random loopback-only port, and uses only the committed synthetic MP3 fixture. It checks web bytes, root runtime and data access, anonymous readiness, catalogue denial, local admin bootstrap, authenticated upload, track-scoped Range and persistence across a stop/start. It does not deploy, push, or touch retained services. Match the image architecture to the VPS; a local arm64 test does not establish an amd64 build.
 
 ## Runtime and health contract
 
 `GET /up` and `HEAD /up` are anonymous readiness probes. After application startup/migrations/recovery, they return empty **200** if SQLite answers `SELECT 1`, otherwise empty **503** on a database access failure. They expose no catalogue, accounts, credentials or configuration. Other methods retain the existing security/CSRF policy. This is an additive endpoint; API links, audio grants and client flows are unchanged. It is not a full storage/hash inspection; use the [online inspection API](storage-reliability.md) for that.
 
-Both Dockerfile and deploy4j configure `/up` on internal port 8080. deploy4j 0.0.6 supplies its own health command and cord to drain routing; curl must exist in the image. This configuration allows startup time for migrations/recovery. Long recovery on the full collection may require a larger health budget. HTTP authentication, owner/listener permissions, CSRF and scoped audio grants remain enabled; demo modes are not used.
+The Dockerfile configures `/up` on internal port 8080. The current deploy4j configuration does not specify a readiness check; do not assume it waits for `/up` before routing or stopping the old instance. Establish and verify the deploy4j health and draining behavior before deploying. HTTP authentication, owner/listener permissions, CSRF and scoped audio grants remain enabled; demo modes are not used.
 
 ## Configure the future deployment machine
 
-Copy the example locally and protect it:
+Create a local `.deploy4j/secrets` file and protect it:
 
 ```sh
-cp .deploy4j/secrets.example .deploy4j/secrets
+touch .deploy4j/secrets
 chmod 600 .deploy4j/secrets
 ```
 
-Fill `DOCKER_USERNAME`, `DOCKER_PASSWORD` (registry token), `PRIVATE_KEY` (absolute local file path), optional `PRIVATE_KEY_PASSPHRASE`, and `KNOWN_HOSTS` (absolute local file path with independently verified server key). Real secrets and backups of the secrets file are ignored. No application password belongs in this file: owner bootstrap remains an interactive local admin operation against the running container.
-
-Set these **process environment variables** on that machine; deploy4j's Thymeleaf template reads them directly, not from its secrets file:
+Fill `DOCKER_USERNAME`, `DOCKER_PASSWORD` (registry token), `PRIVATE_KEY` (absolute local file path), optional `PRIVATE_KEY_PASSPHRASE`, `PORKBUN_API_KEY` and `PORKBUN_SECRET_API_KEY` as `NAME=value` entries. The Porkbun variables are passed to Traefik only, not the application. Enable API access for the domain in Porkbun. Real secrets and backups of the secrets file are ignored. No application password belongs in this file: owner bootstrap remains an interactive local admin operation against the running container.
 
 ```sh
-export NORMALBIAS_DEPLOY_HOST=YOUR_VPS_TAILSCALE_NAME_OR_IP
-export NORMALBIAS_HTTP_BIND=YOUR_VPS_LITERAL_TAILSCALE_IPV4
 deploy4j config --version VERSION
 ```
 
-Defaults are the non-resolving `normal-bias-vps.invalid` host and **127.0.0.1:8080** HTTP publishing. Replace the values before deployment. `NORMALBIAS_HTTP_BIND` must be the VPS's literal tailnet IPv4, never `0.0.0.0`, a public address or a hostname. The host must already be in the tailnet, with appropriate ACLs/firewall and SSH access. The SSH user is initially `root`; adjust `config/deploy.yml` for a provisioned Docker-capable deployment user if desired. Never disable SSH host-key checking to resolve setup failures.
+The configured host is the referenced services' tailnet IP, `100.81.113.45`, with SSH user `ubuntu`. Verify the host and independently verified SSH key before using it. The current configuration sets `strict_host_key_checking: false`, so it does not enforce that verification; configure strict checking with a verified known-hosts file before deployment. Ensure the DNS record for `music.rebelcraft.dev` resolves to the intended tailnet host and that tailnet ACLs and host firewall restrict access.
 
-`deploy4j config` prints resolved configuration and can include secrets: run it privately, never attach its output to issues/logs. `traefik.publish=false` disables deploy4j's automatic wildcard port-80 mapping; the explicit Docker publish option binds only `${NORMALBIAS_HTTP_BIND}:8080:80`. The app itself publishes no host port. Traefik's default retry middleware is disabled for this router to avoid retrying credential/upload mutations. There is no public DNS/Let's Encrypt setup. A dedicated VPS/Traefik instance is assumed; review coexistence before using a host with other deploy4j applications. Changing Traefik settings after setup requires its documented reboot procedure, not just an app redeploy.
+`deploy4j config` prints resolved configuration and can include secrets: run it privately, never attach its output to issues/logs. The app itself publishes no host port. The router does not explicitly disable deploy4j's default retry middleware; review its effects on credential and upload mutations before deployment. Traefik v3.6.2 uses Porkbun DNS-01 and the existing persisted `/etc/deploy4j/letsencrypt` state; the recursive propagation settings match the other projects' workaround for intercepted authoritative DNS. Keep all three projects' static Traefik settings and ACME email aligned. **Do not recreate the shared proxy casually:** doing so interrupts both existing services and can alter their certificates or routing. Check the live proxy and impact before any setup/reboot, and do not replace its ACME state.
 
-HTTP over Tailscale is the selected starting transport. Browser secure-context/PWA limits still apply. Forwarded headers remain untrusted (`none`); switching to HTTPS termination is a separate configuration/design change, not simply setting `normalbias.auth.require-https=true` behind this HTTP proxy.
+On 2026-12-02, a 40-minute `PORKBUN_PROPAGATION_TIMEOUT=2400` was added to this project's Traefik environment and applied to the shared proxy at Robin's request, because observed negative DNS caching outlasted the default 10-minute wait. The live logs confirmed the new timeout and successful certificate issuance; trusted HTTPS `/up` returned 200. The other projects' proxy configurations have not been updated and could restore the old timeout when they recreate Traefik; align them before doing so. A longer timeout does not fix DNS interception or guarantee future issuance.
+
+The shared reference configuration publishes proxy ports on all interfaces, not just Tailscale; confirm firewall and tailnet isolation before deployment. TLS terminates at Traefik and proxy-to-app traffic is HTTP on Docker's network. Forwarded headers remain untrusted (`none`) and the app's `NORMALBIAS_AUTH_REQUIRE_HTTPS=false` preserves the loopback uploader. Consequently its browser session and CSRF cookies are **not Secure**, even when accessed via HTTPS. Do not expose the app or Docker network to untrusted clients; a trusted-proxy/secure-cookie design and real host acceptance are still required before treating this as production-ready. Simply setting the flag to true would reject proxied and local HTTP requests.
 
 ## Persistent storage and zero-downtime replacement
 
-The prepared bind mount is `/srv/normal-bias:/var/lib/normal-bias`. On the VPS, provision enough durable disk for the roughly 120 GB collection plus database, artwork, staging, quarantine and backups, and prepare ownership before first start:
+The single prepared bind mount is host `/data` to `/var/lib/normal-bias` in the container. It holds the database **and** the managed music; there is no separate `/library` mount. On the host, verify `/data` is a dedicated, empty, local filesystem directory for Normal Bias before first start, and provision enough durable disk for the roughly 120 GB collection plus database, artwork, staging, quarantine and backups. Only if it does not already exist:
 
 ```sh
-sudo install -d -m 0700 -o 10001 -g 10001 /srv/normal-bias
+sudo install -d -m 0700 -o 0 -g 0 /data
 ```
 
-Keep SQLite/WAL/SHM files, audio, artwork, shared jobs, migrations' evidence and quarantine together. Mount the entire same local directory on both instances with the same UID/GID; never mount only the database or MP3 subdirectory or remove coordination files. A mount hides image ownership, so an existing host directory must be writable by UID 10001. Host backup operators need appropriate privileged access.
+If `/data` already exists, inspect its contents, ownership, permissions and filesystem first; do not change ownership or overwrite another service's files. A bind mount hides image ownership. The root runtime can write a root-owned directory, but must only use the dedicated Normal Bias directory. Keep SQLite/WAL/SHM files, audio, artwork, shared jobs, migration evidence and quarantine together. Mount the entire same **local** directory on both instances with the same UID/GID; SQLite WAL and locks are not supported on an SMB/NFS/network share. Never mount only the database or MP3 subdirectory or remove coordination files. Host backup operators need appropriate privileged access.
 
-SQLite WAL plus operation/worker locks support deploy4j's **start replacement → wait healthy → switch/drain → stop old** sequence on one VPS. Do not run `app stop` before normal deploys. H2 support and conversion have been removed: use a fresh SQLite library. Existing retained services are outside this preparation task. Startup refuses a populated directory lacking `catalogue.sqlite`; choose a fresh deployment data directory and import through the authenticated API.
+SQLite WAL plus operation/worker locks support deploy4j's **start replacement → wait healthy → switch/drain → stop old** sequence on one VPS. Do not run `app stop` before normal deploys. H2 support and conversion have been removed: use a fresh SQLite library. Existing retained services are outside this preparation task. Startup refuses a directory with recognised existing library files but no `catalogue.sqlite`; this is not a general empty-directory check. Choose a fresh deployment data directory and import through the authenticated API.
 
 ```sh
 # On the future deployment machine, after image publication, host/storage/secrets setup:
-deploy4j setup --version VERSION     # First installation only
+deploy4j setup --version VERSION     # First installation only; assess shared Traefik first
 deploy4j deploy --version VERSION    # Subsequent compatible updates
 ```
 
-Allow two application containers in memory/disk capacity during overlap. Keep schema/API changes backwards compatible while both run: contract version 1 is checked before readiness, migrations/recovery serialize with current file operations, and shared sessions/grants remain valid. Never deploy a breaking migration as an ordinary rolling update. Rollback likewise requires schema/API compatibility; an older image is not a database rollback.
+Allow two application containers in memory/disk capacity during overlap. Keep schema/API changes backwards compatible while both run: contract version 1 is checked before readiness, migrations/recovery serialize with current file operations, and shared sessions/grants remain valid. Never deploy a breaking migration as an ordinary rolling update. Do not overlap root `0.1.1` with a live UID-10001 `0.1.0` instance or roll back to it without a separate, safely planned library-permissions transition; root-created locks and data may be inaccessible to the older image. Rollback also requires schema/API compatibility; an older image is not a database rollback.
 
-`SERVER_SHUTDOWN=graceful`, Spring's 30-second drain and Docker/deploy4j's 60-second stop timeout bound old-request completion. Existing audio descriptors remain open while the old process drains. A stream slower than the shutdown deadline may require a reconnect/renewal by the client. Do not run concurrent deployment operators/jobs. A failed new startup must leave the old instance serving; inspect preserved evidence rather than deleting locks or forcing its shutdown.
+`SERVER_SHUTDOWN=graceful` and Spring's 30-second drain support old-request completion. The current configuration does not set the earlier explicit Docker stop timeout; verify the effective timeout before deployment. Existing audio descriptors remain open while the old process drains. A stream slower than the shutdown deadline may require a reconnect/renewal by the client. Do not run concurrent deployment operators/jobs. A failed new startup must leave the old instance serving; inspect preserved evidence rather than deleting locks or forcing its shutdown.
 
 Run the local two-process acceptance check after image build:
 
@@ -111,7 +116,7 @@ Backup/restore implementation and a restore rehearsal remain required before ent
 
 ## Local administration inside the container
 
-After identifying the active container on the VPS, use `docker exec` as its default UID 10001. Run the API's admin command **inside the existing container** so it shares the owner-only Unix socket in `/tmp` and the canonical data path. Do not start a second container/JVM server as an admin workaround.
+After identifying the active container on the VPS, use `docker exec` as its default root user. Run the API's admin command **inside the existing container** so it shares the owner-only Unix socket in `/tmp` and the canonical data path. Do not start a second container/JVM server as an admin workaround.
 
 ```sh
 docker exec -it CONTAINER java -jar /app/api.jar admin bootstrap owner --data-dir=/var/lib/normal-bias
@@ -120,15 +125,15 @@ docker exec -it CONTAINER java -jar /app/api.jar admin upload-token owner \
   --data-dir=/var/lib/normal-bias --token-out=/tmp/upload.token
 ```
 
-Use the exact upload-credential command from the [authentication guide](authentication.md#authenticated-uploader) if it changes. Before an authorised import, add a read-only host music-directory mount at `/imports` to the container configuration (in addition to the durable data mount), or copy only the authorised input into the running container. Then run the uploader against container loopback:
+Use the exact upload-credential command from the [authentication guide](authentication.md#authenticated-uploader) if it changes. No import-source mount is configured. For an authorised import, temporarily add a read-only host music-directory mount at `/imports` to the container configuration, or copy only authorised input into the running container; do not place source files into the managed data directory. Then run the uploader against container loopback:
 
 ```sh
 docker exec CONTAINER java -jar /app/uploader.jar /imports \
   http://127.0.0.1:8080 --token-file=/tmp/upload.token
 ```
 
-Token files are owner-only and temporary; remove them after import and revoke unused credentials. The CLI's loopback transport restriction remains intact. Use the existing invitation/reset commands with the actual tailnet `--app-origin=http://HOST:8080`; native clients use that same origin. See [authentication](authentication.md) for account operations and scopes.
+Token files are owner-only and temporary; remove them after import and revoke unused credentials. The CLI's loopback transport restriction remains intact. Use the existing invitation/reset commands with `--app-origin=https://music.rebelcraft.dev`; native clients use that same origin. See [authentication](authentication.md) for account operations and scopes.
 
-## First-host acceptance still to run
+## Remaining host acceptance
 
-Verify architecture/image pull, host mount permissions, tailnet-only publication, verified SSH, `/up`, same-origin browser login/assets, import, scoped Range, restart persistence and physical-client access on the actual VPS. Verify consistent backup and restore before full-library import. Current local packaging tests do not establish remote deploy4j orchestration, Tailscale isolation, VPS sizing or backup recovery. See [verification](verification.md) for actual local results.
+The `0.1.1` image identity, local ext4 bind mount, container health, direct `/up`, Traefik router and trusted HTTPS `/up` were checked. Still verify firewall/tailnet-only reachability, verified SSH enforcement, same-origin browser login/assets, import, scoped Range, restart persistence and physical-client access on the actual host. Verify consistent backup and restore before full-library import. Local packaging tests do not establish remote deploy4j overlap/draining, Tailscale isolation, host sizing or backup recovery. See [verification](verification.md) for actual results.

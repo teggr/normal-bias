@@ -44,10 +44,10 @@ javac -d client/target/auth-audio/classes client/tests/auth-audio/TrialServer.ja
 `prepare.py` refuses to overwrite an existing run. Preserve evidence or explicitly move that task-owned output aside before preparing another run. In separate terminals, start the disposable API, upload the generated clips, then start the TLS gate:
 
 ```sh
-java -jar api/target/normal-bias-api-0.1.0-SNAPSHOT.jar \
+java -jar api/target/normal-bias-api-0.1.2-SNAPSHOT.jar \
   --server.port=18444 --normalbias.data-dir="$PWD/client/target/auth-audio/data" \
   --normalbias.auth.mode=demo --normalbias.artwork.background-enabled=false
-java -jar cli/target/normal-bias-cli-0.1.0-SNAPSHOT.jar \
+java -jar cli/target/normal-bias-cli-0.1.2-SNAPSHOT.jar \
   client/target/auth-audio/fixtures http://127.0.0.1:18444
 java -cp client/target/auth-audio/classes TrialServer client/target/auth-audio
 ```
@@ -59,7 +59,7 @@ mvn -f client/target/auth-audio/client/pom.xml -B -ntp package \
   -Dcodename1.platform=ios -Dcodename1.buildTarget=ios-source -Dopen=false \
   -Dcodename1.arg.ios.deployment_target=17.0 -Dcodename1.arg.ios.carplay.audio=false
 xcodebuild \
-  -project client/target/auth-audio/client/common/target/client-common-0.1.0-SNAPSHOT-ios-source/NormalBias.xcodeproj \
+  -project client/target/auth-audio/client/common/target/client-common-0.1.2-SNAPSHOT-ios-source/NormalBias.xcodeproj \
   -scheme NormalBias -configuration Debug -sdk iphonesimulator \
   -destination id=78BD8653-8300-4EC1-A2C8-84AC2503352A \
   -derivedDataPath client/target/auth-audio/DerivedData \

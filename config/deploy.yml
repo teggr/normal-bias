@@ -8,13 +8,12 @@ minimum_version: 0.0.6
 servers:
   web:
     hosts:
-      - "[(${env.get('NORMALBIAS_DEPLOY_HOST', 'normal-bias-vps.invalid')})]"
+      - 100.81.113.45
     labels:
-      traefik.http.services.normal-bias-web.loadbalancer.server.port: "8080"
-      # Disable the default retry middleware for credential/upload mutations.
-      traefik.http.routers.normal-bias-web.middlewares: ""
-    options:
-      stop-timeout: "60"
+      traefik.http.routers.normal-bias-web.rule: "Host(`music.rebelcraft.dev`)"
+      traefik.http.routers.normal-bias-web.entrypoints: "websecure"
+      traefik.http.routers.normal-bias-web.tls: "true"
+      traefik.http.routers.normal-bias-web.tls.certresolver: "letsencrypt"
 
 env:
   clear:
@@ -35,34 +34,42 @@ registry:
     - DOCKER_PASSWORD
 
 ssh:
-  user: root
+  user: ubuntu
   port: 22
   key_path:
     - PRIVATE_KEY
   key_passphrase:
     - PRIVATE_KEY_PASSPHRASE
-  known_hosts_path:
-    - KNOWN_HOSTS
-  strict_host_key_checking: true
+  strict_host_key_checking: false
 
-# Disable automatic 0.0.0.0:80 publishing. Explicitly bind only loopback or
-# the VPS's literal Tailscale IPv4 address; never a public/wildcard address.
+# Shared with Articulate and Storybook: do not recreate or change independently.
+# These published ports require host firewall and tailnet access controls.
 traefik:
-  publish: false
+  image: traefik:v3.6.2
   options:
-    publish: "[(${env.get('NORMALBIAS_HTTP_BIND', '127.0.0.1')})]:8080:80"
+    publish: "443:443"
+    volume: "/etc/deploy4j/letsencrypt:/letsencrypt"
   args:
-    entryPoints.http.address: ":80"
-    log.level: INFO
-
-healthcheck:
-  path: /up
-  port: 8080
-  cmd: "curl --fail --silent --max-time 4 http://127.0.0.1:8080/up || exit 1"
-  interval: 5s
-  max_attempts: 60
+    entryPoints.web.address: ":80"
+    entryPoints.websecure.address: ":443"
+    entryPoints.web.http.redirections.entryPoint.to: "websecure"
+    entryPoints.web.http.redirections.entryPoint.scheme: "https"
+    entryPoints.web.http.redirections.entrypoint.permanent: true
+    certificatesResolvers.letsencrypt.acme.email: "robin@tegg.me.uk"
+    certificatesResolvers.letsencrypt.acme.storage: "/letsencrypt/acme.json"
+    certificatesResolvers.letsencrypt.acme.dnschallenge: true
+    certificatesResolvers.letsencrypt.acme.dnschallenge.provider: "porkbun"
+    certificatesResolvers.letsencrypt.acme.dnschallenge.resolvers: "1.1.1.1:53,8.8.8.8:53"
+    certificatesResolvers.letsencrypt.acme.dnschallenge.propagation.disableANSChecks: true
+    certificatesResolvers.letsencrypt.acme.dnschallenge.propagation.requireAllRNS: true
+  env:
+    clear:
+      PORKBUN_PROPAGATION_TIMEOUT: "2400"
+    secret:
+      - PORKBUN_API_KEY
+      - PORKBUN_SECRET_API_KEY
 
 stop_wait_time: 60
 retain_containers: 2
 volumes:
-  - /srv/normal-bias:/var/lib/normal-bias
+  - /data:/var/lib/normal-bias

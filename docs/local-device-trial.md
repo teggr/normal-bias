@@ -153,7 +153,7 @@ Generate first, then build/sign the project. Regeneration replaces generated sig
 
 ```sh
 xcodebuild \
-  -project client/common/target/client-common-0.1.0-SNAPSHOT-ios-source/NormalBias.xcodeproj \
+  -project client/common/target/client-common-0.1.2-SNAPSHOT-ios-source/NormalBias.xcodeproj \
   -scheme NormalBias -configuration Debug -sdk iphoneos \
   -destination "id=$IPHONE_UDID" \
   -derivedDataPath client/target/device-trial/DerivedData \
