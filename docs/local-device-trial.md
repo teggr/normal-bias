@@ -263,6 +263,7 @@ To pair with current Xcode, connect/unlock/trust the iPhone and open **Xcode →
 
 See [verification](verification.md) for actual results and remaining gates, and [native readiness](native-build-readiness.md) for earlier investigation and cloud alternatives. The baseline passed signing, installation and process launch on the selected phone; Robin confirmed the screen renders. The final foreground integration build also passed signing/install/launch, and Robin confirmed both tracks load and audible playback works. Robin also confirmed all playback/queue checks pass and search works. Search submission and Reset now open Library to reveal catalogue results when starting from Queue. Robin confirmed the updated search navigation and network recovery checks pass: Wi-Fi off → Search error → Wi-Fi on → Reset restores the catalogue. Final layout/long-metadata acceptance and the saved device recording remain unconfirmed and are tracked separately in verification.md.
 
+
 ## Retained two-album trial library — 2026-11-20
 
 Robin explicitly authorised the 24 MP3s in `$HOME/Uploads` for a private two-album listening trial. They were uploaded with the Java CLI (12 Oasis, 12 Roxy Music), together with the existing two synthetic clips, into the ignored `data/device-trial-albums/` directory. All 24 source-file SHA-256 hashes match imported catalogue IDs. The source files are unchanged. No real music is committed or used in automated test fixtures/recordings.
@@ -310,9 +311,11 @@ Final physical acceptance on 2026-11-20: Robin confirmed lock-screen seeking wor
 
 The album matching/preview/accept flow and revisioned artwork refresh are implemented in shared Java and verified in the browser against a disposable synthetic API. Robin explicitly requested no iPhone connections in this session to avoid conflicting runs. No new native generation, signing, install or phone UI action was performed. The existing private service and retained album library remain untouched. The iOS path requests fresh system artwork after acceptance without reopening media or resetting the system timeline, but lock-screen refresh/background/seek after a fetched cover remains unverified. Do not treat the prior embedded-cover acceptance above as evidence for it. See [verification](verification.md) and the [artwork guide](album-artwork.md).
 
+
 ## Automatic artwork service and simplified phone app — 2026-11-20
 
 The manual image action and matching form are removed. Missing covers are processed by the API without the phone being open; Now Playing information shows track details. Visible clients poll the persisted artwork revision every ten seconds and refresh after a change without reopening media. A suspended phone picks up the update when its form timer resumes. Start the ordinary retained-library service command above to enable background processing by default; append `--normalbias.artwork.background-enabled=false` for isolated offline/synthetic operation. See the [artwork guide](album-artwork.md) and fresh dated [verification](verification.md); earlier manual-flow and no-install checkpoints are historical.
+
 
 ## Artwork refresh recovery acceptance — 2026-11-20
 

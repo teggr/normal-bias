@@ -197,6 +197,7 @@ Current shared sources passed simulator remembered sign-in, real grant expiry/pa
 
 Still open: physical authenticated HTTPS sign-in/keyboard, locked-track change/interruption and actual physical-device audio recording. Public deployment, backup and retained authenticated-service migration remain separate scope. Current Personal Team provisioning expires **2026-11-27 10:13:37 UTC**; successful simulator checks do not extend signing validity or establish physical acceptance. The dated preparation/history below is preserved; this checkpoint describes the final session state.
 
+
 ## HTTP iPhone demo — explicitly authorised 2026-11-26
 
 Robin explicitly approved unencrypted, unauthenticated **read-only** private-LAN listening, keeping HTTPS unchanged, then requested rebuilding/installing the HTTP app. Separate opt-in `normalbias.auth.mode=private-demo` requires a literal RFC1918 IPv4 bind and exposes catalogue/artwork/audio only; account, upload and management routes are denied. Required-auth HTTPS and existing loopback-only `demo` retain their restrictions. The temporary HTTP library at `http://192.168.1.38:18447` contains 24 Uploads tracks plus two synthetic clips; HTTPS 18445 remains on its original process/configuration/data. The matching production iPhone build is signed/installed/launched, with only a host-specific development HTTP exception. Profile expiry remains 2026-11-27 10:13:37 UTC. Host/API/browser playback and recording checks pass; initial Device Hub inspection showed Connecting. After the endpoint-feedback UX update, Device Hub directly confirmed the physical phone opens the populated HTTP Library; the earlier connection-failure cause and physical audio/interruption acceptance remain unverified. This explicit confirmation resolves the earlier automatic-approval block; see verification for actual results and limits.
@@ -519,9 +520,11 @@ The implementation is submitted in [PR #9](https://github.com/teggr/normal-bias/
 
 Robin subsequently requested validating embedded artwork against the real Uploads albums. A separate disposable loopback API confirmed 12/12 Roxy embedded covers and 12/12 Oasis missing covers; all 24 source/served audio hashes match. No external lookup, fetched-cover acceptance, iPhone interaction or change to the retained trial service/library occurred. This bounded manual check does not change the synthetic-only automated-fixture/recording rule.
 
+
 ## Latest local phone/service refresh — 2026-11-20
 
 Robin requested the latest app on the existing iPhone and the service running with the authorised Roxy Music/Oasis albums. Merged main `6162c1e` was locally built, signed, installed and launched on the iPhone 15 Plus, with CarPlay disabled for the existing Personal Team signing route. The latest API and matching web assets now serve the same retained private library at `192.168.1.205:18082`: 12 Roxy Music tracks, 12 Oasis tracks and two synthetic clips. All 24 original upload hashes already matched catalogue IDs, so no re-upload was needed. The existing V3 artwork migration applied successfully. This supersedes the earlier artwork session's no-install checkpoint only for build/install/launch; fresh physical fetched-cover refresh and playback acceptance are still unverified. No new UI implementation, cloud build, public deployment or CarPlay entitlement/account change was performed. See [verification](verification.md) for commands, checks and service lifecycle details.
+
 
 ## Automatic service-side artwork correction — authorised 2026-11-20
 
@@ -537,6 +540,7 @@ Oasis artwork retry follow-up (2026-11-20): Robin reported the covers still abse
 The automatic retry subsequently succeeded at 14:46 UTC: all twelve Oasis tracks now serve the fetched cover with recorded automatic provenance, alongside all twelve unchanged Roxy embedded covers. This supersedes the previous pending-provider result. The existing paused phone session still showed placeholders after a session-preserving return; force reopening was blocked by automatic approval review because the queue is in memory, and approval was requested. Physical display refresh remains a gap until confirmed.
 
 Robin then approved force reopening the paused phone app, including clearing its one-track in-memory queue. At 14:53 UTC the restart succeeded and Device Hub directly showed the fetched Oasis cover on the physical iPhone's visible Library rows. The reported missing Oasis display is resolved after that restart; passive refresh and the intermittent browser metadata-thumbnail gap remain distinct limitations in the verification record.
+
 
 ## Close artwork refresh gap — authorised 2026-11-20
 
@@ -611,6 +615,7 @@ Robin accepted the delivered UI and consolidated simulator apps, then requested 
 
 Robin reported grey squares behind highlighted player buttons on larger layouts. The shared wheel now paints its existing background using its absolute position relative to the current graphics translation so button-only repaints restore the wheel at the correct origin. This is a presentation bug fix; player geometry, playback, queue and API policy are unchanged. Actual verification and platform limits are recorded in [verification](verification.md).
 
+
 ## Artist queue action — authorised 2026-11-26
 
 Robin requested an artist-header queue button matching albums. Implemented a vertically centred amber Queue artist + using the existing Graphite hardware component. It appends the artist's complete catalogue across albums in server catalogue order through an additive advertised GET `tracks` relation, deduplicating existing entries. Album queue loading/cancellation, atomic failure/cap handling, the existing 200-track bound, paused preparation of the first item and preservation of active media apply. Album → artist Back restores the affordance. This supersedes the earlier artist-header no-queue-action boundary for this specific action. No persistent queue migration, schema, authentication policy, media-adapter, retained-service update, simulator install or deployment is included. DESIGN/client/API guides describe the delivered behavior; verification records actual checks and limits.
@@ -629,9 +634,11 @@ Robin accepted the delivered artist queue and simulator refresh and requested co
 
 Robin reported the larger-view Queue glyph shifting left when highlighted. Its active theme now explicitly centres the glyph, matching the neutral hardware button in every interactive state. This is a presentation correction within the existing circular control; verification records actual checks and recording evidence.
 
+
 ## Scrolled list artwork correction — 2026-11-26
 
 Robin reported missing row covers after the first visible list screen. Correct the shared artwork painter's scroll-viewport clipping so newly visible rows retain covers/fallback sleeves, including later pages, while preserving fixed header/mini-player boundaries and existing bounded artwork/cache policies. This is a rendering correction, with no API or authorisation change.
+
 
 ## Authentication acceptance repeated in simulator — 2026-11-26
 
