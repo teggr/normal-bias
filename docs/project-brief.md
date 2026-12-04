@@ -123,7 +123,7 @@ Robin requested adapting the release and shared-proxy deployment setup from Arti
 
 This is preparation only: no image publication, deployment, DNS change or shared-proxy restart was performed. Host `/data` availability and isolation, firewall/tailnet access, DNS, registry image and host acceptance remain unverified. TLS terminates at the shared proxy while application HTTP mode retains non-Secure browser cookies and loopback uploader compatibility; a trusted-proxy/secure-cookie design and backup/restore rehearsal remain deployment-readiness gates. See [deployment](deployment.md) and [verification](verification.md).
 
-Before the first image release, Robin chose to retain the revised deployment configuration: strict SSH host-key checking is disabled, and the explicit deploy4j readiness, retry and Docker stop-timeout settings have been removed. These are additional deployment-readiness gaps, not evidence that overlap or SSH identity is safe. The removed secrets example is not restored.
+Before the first image release, Robin chose to retain the revised deployment configuration with strict SSH host-key checking disabled. For 0.1.4, strict checking was enabled and `KNOWN_HOSTS_PATH` is now required in the local secrets file. The deploy4j connectivity check refused the host's untrusted ECDSA key; no registry login or deployment changed the server. Independently verify and add that key before deployment. The explicit deploy4j readiness, retry and Docker stop-timeout settings remain unconfigured deployment-readiness gaps, not evidence that remote overlap/draining is safe. The removed secrets example is not restored.
 
 ## SQLite deployment review publication — 2026-12-01
 

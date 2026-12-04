@@ -70,13 +70,13 @@ touch .deploy4j/secrets
 chmod 600 .deploy4j/secrets
 ```
 
-Fill `DOCKER_USERNAME`, `DOCKER_PASSWORD` (registry token), `PRIVATE_KEY` (absolute local file path), optional `PRIVATE_KEY_PASSPHRASE`, `PORKBUN_API_KEY` and `PORKBUN_SECRET_API_KEY` as `NAME=value` entries. The Porkbun variables are passed to Traefik only, not the application. Enable API access for the domain in Porkbun. Real secrets and backups of the secrets file are ignored. No application password belongs in this file: owner bootstrap remains an interactive local admin operation against the running container.
+Fill `DOCKER_USERNAME`, `DOCKER_PASSWORD` (registry token), `PRIVATE_KEY` (absolute local file path), optional `PRIVATE_KEY_PASSPHRASE`, `KNOWN_HOSTS_PATH` (absolute path to the independently verified OpenSSH known-hosts file), `PORKBUN_API_KEY` and `PORKBUN_SECRET_API_KEY` as `NAME=value` entries. The Porkbun variables are passed to Traefik only, not the application. Enable API access for the domain in Porkbun. Real secrets and backups of the secrets file are ignored. No application password belongs in this file: owner bootstrap remains an interactive local admin operation against the running container.
 
 ```sh
 deploy4j config --version VERSION
 ```
 
-The configured host is the referenced services' tailnet IP, `100.81.113.45`, with SSH user `ubuntu`. Verify the host and independently verified SSH key before using it. The current configuration sets `strict_host_key_checking: false`, so it does not enforce that verification; configure strict checking with a verified known-hosts file before deployment. Ensure the DNS record for `music.rebelcraft.dev` resolves to the intended tailnet host and that tailnet ACLs and host firewall restrict access.
+The configured host is the referenced services' tailnet IP, `100.81.113.45`, with SSH user `ubuntu`. Set `KNOWN_HOSTS_PATH` to an independently verified OpenSSH known-hosts file; `strict_host_key_checking: true` is enforced by deploy4j. The 0.1.4 connectivity check stopped safely because JSch negotiated an ECDSA key that was not trusted by the configured host record. Do not add a scanned key until its fingerprint has been independently verified. Ensure the DNS record for `music.rebelcraft.dev` resolves to the intended tailnet host and that tailnet ACLs and host firewall restrict access.
 
 `deploy4j config` prints resolved configuration and can include secrets: run it privately, never attach its output to issues/logs. The app itself publishes no host port. The router does not explicitly disable deploy4j's default retry middleware; review its effects on credential and upload mutations before deployment. Traefik v3.6.2 uses Porkbun DNS-01 and the existing persisted `/etc/deploy4j/letsencrypt` state; the recursive propagation settings match the other projects' workaround for intercepted authoritative DNS. Keep all three projects' static Traefik settings and ACME email aligned. **Do not recreate the shared proxy casually:** doing so interrupts both existing services and can alter their certificates or routing. Check the live proxy and impact before any setup/reboot, and do not replace its ACME state.
 
