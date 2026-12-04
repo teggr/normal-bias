@@ -643,3 +643,10 @@ Robin reported missing row covers after the first visible list screen. Correct t
 ## Authentication acceptance repeated in simulator — 2026-11-26
 
 Robin selected simulator testing instead of phone certificate setup. Current shared sources pass 10 native session/media checks and four real outage/restart/revocation checks on an isolated iPhone Plus/iOS26 simulator, plus subsequent Range/HEAD/renewal rejection after parent revocation. A saved native controls recording contains verified actual simulator app sound. This establishes simulator acceptance only; physical authenticated audio/interruption remains open. Restored the working HTTP app on the physical phone and preserved retained services. See verification for exact commands, harness corrections and media evidence.
+
+
+## Compilation album grouping — authorised 2026-12-04
+
+Robin reported a compilation appearing as one album per track artist and explicitly required the model to live on the server. Named albums now form complete server-owned groups by exact album title across performers, with `Various artists` as a display label for mixed performers. Search/artist filtering selects whole albums; counts, alphabet navigation, song shortcuts, contents and album queuing share that membership. Missing album titles remain separated by artist. Track artists and artist queues retain their own semantics. No stored metadata, files or schema are rewritten; existing imports need no reimport. Identical titles from unrelated releases remain ambiguous because no album-artist/release identity is available; case variants stay distinct.
+
+Robin authorised installing a tested iPhone build for remote acceptance, then clarified he must release/deploy API contract changes first. Complete local verification and hand over the semantic API change for server-first rollout. Do not install the phone build until Robin confirms the remote deployment; no server deployment or phone change has been performed here. See the compatibility section in [local PoC](local-poc.md) and [verification](verification.md) for delivered checks and remaining acceptance.

@@ -106,7 +106,7 @@ async function seed(origin) {
     });
     const origin = `http://127.0.0.1:${port}`;
     const output = fs.openSync(path.join(work, 'api.log'), 'w');
-    server = spawn('java', ['-jar', path.join(repo,'api/target/normal-bias-api-0.1.2.jar'),
+    server = spawn('java', ['-jar', path.join(repo,'api/target/normal-bias-api-0.1.3.jar'),
         '--server.port=' + port, '--normalbias.auth.mode=demo', '--normalbias.artwork.background-enabled=false', '--normalbias.data-dir=' + path.join(work,'data'),
         '--spring.web.resources.static-locations=file:' + path.join(repo,'client/target/web/')],
         {stdio:['ignore',output,output]});
@@ -173,7 +173,8 @@ async function seed(origin) {
     await click(page, 'Open Second artist');
     await until(async () => await page.getByRole('button',{name:/^(Play Synthetic track 00|Open Browser fixtures)$/}).count() === 1, 'one filtered result');
     await click(page, 'Open Browser fixtures');
-    await page.getByRole('button', {name:'Play Synthetic track 27', exact:true}).waitFor();
+    await text(page, '28 songs'); // Artist entry opens the server's complete compilation.
+    await scrollToSong(page, 'Synthetic track 27');
     await click(page, 'Library views');
     await click(page, 'Library views');
     await page.getByRole('button', {name:'Open Normal Bias tests', exact:true}).waitFor();

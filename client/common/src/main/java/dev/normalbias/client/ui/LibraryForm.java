@@ -654,7 +654,7 @@ public final class LibraryForm extends Form {
                 selectedArtistGroup = group;
                 selectedArtistTracks = dev.normalbias.client.net.ApiLinks.href(item.resource(), "tracks", "GET");
             }
-            selectedArtist = group.artist();
+            selectedArtist = artistList || group.album().isEmpty() ? group.artist() : null;
             selectedAlbum = artistList ? null : group.album();
             selectedAlbumGroup = artistList ? null : group;
             selectedAlbumContents = artistList ? null : item.contents();
@@ -712,7 +712,7 @@ public final class LibraryForm extends Form {
             LibraryApi.Item item = page.items().get(0);
             api.remember(page);
             libraryHistory.add(new LibraryState(selectedArtist, selectedAlbum, query, search.getText(), collection.anchor(), selectedAlbumGroup, selectedArtistGroup, selectedArtistTracks, searchVisible));
-            selectedAlbumGroup = item.group(); selectedArtist = item.group().artist(); selectedAlbum = item.group().album();
+            selectedAlbumGroup = item.group(); selectedArtist = item.group().album().isEmpty() ? item.group().artist() : null; selectedAlbum = item.group().album();
             selectedAlbumContents = item.contents();
             searchVisible = false; search.setText(""); query = ""; load(item.contents(), null);
         }, error -> {

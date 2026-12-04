@@ -79,13 +79,13 @@ class ApiIntegrationTest {
         for (int i = 0; i < 5; i++) db.update("INSERT INTO tracks (id, filename, title, artist, album, duration_ms, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, 1000, 1, CURRENT_TIMESTAMP)",
                 String.format("%064x", i), "song.mp3", "Song " + i, i == 4 ? null : i < 3 ? "Artist A" : "Artist B", i == 4 ? null : "Shared % album");
         var albums = json.readTree(get("/api/library/albums?limit=1").body());
-        assertEquals(3, albums.get("total").asInt());
+        assertEquals(2, albums.get("total").asInt());
         assertEquals(1, albums.get("items").size());
         assertEquals(3, json.readTree(get("/api/library/artists").body()).get("total").asInt());
-        assertEquals(2, json.readTree(get("/api/library/albums?q=%25").body()).get("total").asInt());
+        assertEquals(1, json.readTree(get("/api/library/albums?q=%25").body()).get("total").asInt());
         var artistAlbums = json.readTree(get("/api/library/albums?artist=Artist%20A").body());
         assertEquals(1, artistAlbums.get("total").asInt());
-        assertEquals(3, artistAlbums.get("items").get(0).get("trackCount").asInt());
+        assertEquals(4, artistAlbums.get("items").get(0).get("trackCount").asInt());
         assertEquals(3, json.readTree(get("/api/tracks?artist=Artist%20A&album=Shared%20%25%20album").body()).get("total").asInt());
         assertEquals(0, json.readTree(get("/api/tracks?artist=Artist%20A&q=Song%204").body()).get("total").asInt());
         assertEquals(1, json.readTree(get("/api/tracks?artist=&album=").body()).get("total").asInt());
@@ -108,12 +108,52 @@ class ApiIntegrationTest {
         var groupPage = json.readTree(get(album).body());
         assertEquals(1, groupPage.path("total").asInt());
         var group = groupPage.path("items").get(0);
-        assertEquals("Artist A", group.path("artist").asText()); assertEquals(name, group.path("album").asText());
-        assertEquals(2, group.path("trackCount").asInt());
-        assertEquals(2, json.readTree(get(group.path("_links").path("contents").path("href").asText()).body()).path("total").asInt());
+        assertEquals("Various artists", group.path("artist").asText()); assertEquals(name, group.path("album").asText());
+        assertEquals(3, group.path("trackCount").asInt());
+        assertEquals(3, json.readTree(get(group.path("_links").path("contents").path("href").asText()).body()).path("total").asInt());
         var unknown = json.readTree(get("/api/tracks/" + String.format("%064x", 4)).body());
         var missing = json.readTree(get(unknown.path("_links").path("album").path("href").asText()).body());
         assertEquals(1, missing.path("total").asInt()); assertEquals(2, missing.path("items").get(0).path("trackCount").asInt());
+    }
+
+    @Test void compilationMembershipIsServerOwnedAcrossSearchIndexAndPages() throws Exception {
+        String album = "Addicted To Bass 2012";
+        for (int i = 0; i < 31; i++) db.update("INSERT INTO tracks (id, filename, title, artist, album, duration_ms, size_bytes, created_at) VALUES (?, 'song.mp3', ?, ?, ?, 1000, 1, CURRENT_TIMESTAMP)",
+                String.format("%064x", i), "Compilation song " + i, "Performer " + i, album);
+        for (int i = 31; i < 33; i++) db.update("INSERT INTO tracks (id, filename, title, artist, album, duration_ms, size_bytes, created_at) VALUES (?, 'song.mp3', 'Untagged', ?, NULL, 1000, 1, CURRENT_TIMESTAMP)",
+                String.format("%064x", i), "Performer " + i);
+        var all = json.readTree(get("/api/library/albums?sort=alphabetical&limit=1").body());
+        assertEquals(3, all.path("total").asInt());
+        var group = all.path("items").get(0);
+        assertEquals(album, group.path("album").asText());
+        assertEquals("Various artists", group.path("artist").asText());
+        assertEquals(31, group.path("trackCount").asInt());
+        String contents = group.path("_links").path("contents").path("href").asText();
+        assertFalse(contents.contains("artist="));
+        Set<String> members = new HashSet<>();
+        while (!contents.isEmpty()) {
+            var page = json.readTree(get(contents).body());
+            assertEquals(31, page.path("total").asInt());
+            for (var row : page.path("items")) assertTrue(members.add(row.path("id").asText()));
+            contents = page.path("_links").path("next").path("href").asText();
+        }
+        assertEquals(31, members.size());
+        // Searching one performer selects the album with its complete membership.
+        for (String filter : List.of("q=Performer%200", "artist=Performer%200")) {
+            var page = json.readTree(get("/api/library/albums?" + filter).body());
+            assertEquals(1, page.path("total").asInt());
+            assertEquals(31, page.path("items").get(0).path("trackCount").asInt());
+            var index = json.readTree(get("/api/library/index?view=albums&" + filter).body());
+            assertEquals(1, index.path("total").asInt());
+            assertEquals(1, index.path("items").get(0).path("count").asInt());
+            var jump = json.readTree(get(index.path("items").get(0).path("_links").path("jump").path("href").asText()).body());
+            assertEquals(31, jump.path("items").get(0).path("trackCount").asInt());
+        }
+        db.update("UPDATE tracks SET album='Different album' WHERE id=?", String.format("%064x", 0));
+        var changed = json.readTree(get("/api/library/albums?album=Addicted%20To%20Bass%202012").body());
+        assertEquals(30, changed.path("items").get(0).path("trackCount").asInt());
+        db.update("DELETE FROM tracks WHERE album=?", album);
+        assertEquals(0, json.readTree(get("/api/library/albums?album=Addicted%20To%20Bass%202012").body()).path("total").asInt());
     }
 
     @Test void artistTracksLinkIncludesAllAlbumsAndNoOtherArtists() throws Exception {
