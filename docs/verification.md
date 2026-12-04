@@ -2400,3 +2400,42 @@ Robin requested committing/pushing the fix and opening a PR for server-first rel
 
 
 Published implementation commit `f30ca29` on `codex/compilation-album-grouping` in [PR #36](https://github.com/teggr/normal-bias/pull/36), targeting `main` at `e6ff418`. A documentation-only follow-up records the publication. No merge, release, deployment or iPhone installation was performed.
+
+## Physical iPhone compilation acceptance — 2026-12-04
+
+Robin confirmed PR #36 was merged and the server deployed, then explicitly requested updating the physical iPhone and testing against `music.rebelcraft.dev`. Built released **v0.1.4 / d175d86cc884df7d3a7db5d17b1cf1dd805c2b8a** in `/private/tmp/normal-bias-compilation-albums`, branch `codex/iphone-compilation-acceptance`. No application source was changed. The normal **dev.normalbias.client** installation was updated in place on Robin's **iPhone 15 Plus / iOS 27.2.1**, UDID `00008120-000C10361169A01E`.
+
+### Build and installation
+
+Used Temurin Java 21.0.9 with its bin first on PATH, Maven 3.9.12, pinned Codename One 7.0.282 and Xcode 27.2 (27B52). Final clean generation:
+
+```sh
+mvn -f client/pom.xml -B -ntp clean package \
+  -Dcodename1.platform=ios -Dcodename1.buildTarget=ios-source -Dopen=false \
+  -Dcodename1.arg.ios.deployment_target=17.0 -Dcodename1.arg.ios.carplay.audio=false
+python3 client/prepare-ios-icons.py client/common/target/client-common-0.1.4-ios-source/NormalBias.xcodeproj
+xcodebuild -project client/common/target/client-common-0.1.4-ios-source/NormalBias.xcodeproj \
+  -scheme NormalBias -configuration Debug -sdk iphoneos \
+  -destination id=00008120-000C10361169A01E \
+  -derivedDataPath client/target/iphone-albums-20261204/DerivedData \
+  DEVELOPMENT_TEAM=868SR8XFH5 CODE_SIGN_STYLE=Automatic -jobs 4 build
+```
+
+Generation/compliance and **49 client tests: PASS**. Log `/private/tmp/nb-albums-iphone-standard-generate.log`. An initial trial-profile generation was superseded by this clean standard build: the private-IPv4 trial validator does not accept a hostname. Verified the final generated project/app contains **no** `normalbias-trial-origin.txt`; the normal saved service preference is restored instead. Current generated `theme.res` byte-matches the compiled shared theme. Applied the existing 18-slot icon catalog. Stamped only the ignored generated Info.plist with version **0.1.4**, build **202612041200** for observable installation identity.
+
+First Xcode attempt failed: `cannot execute tool 'metal' due to missing Metal Toolchain`. `xcodebuild -downloadComponent MetalToolchain` downloaded official Apple Metal Toolchain **27B47** successfully; the identical build then **SUCCEEDED**. Logs `/private/tmp/nb-albums-iphone-xcode.log`, `/private/tmp/nb-albums-metal-download.log`, `/private/tmp/nb-albums-iphone-xcode-retry.log`.
+
+`codesign --verify --deep --strict .../Debug-iphoneos/NormalBias.app`: PASS. Inspected final bundle identity/version and `UIBackgroundModes=[audio]`; no CarPlay entitlement. Existing development profile expires **2026-12-09 11:28:13 UTC**, freshly decoded today; signing was not extended. `xcrun devicectl device install app --device <UDID> <app>` and `device process launch --device <UDID> dev.normalbias.client`: PASS. Installation log `/private/tmp/nb-albums-iphone-install.log`. Filtered `device info apps` confirms exactly one Normal Bias app, **dev.normalbias.client / 0.1.4 / 202612041200**.
+
+### Live album grouping
+
+Device Hub was used for real input and direct visual inspection, without a test probe or mock UI. The app restored the existing signed-in account/library after installation; no credentials were entered, changed or exported. The target is Robin's saved connection, identified by Robin as `music.rebelcraft.dev` over Tailscale. Mac-side HTTPS `/up` timed out after 12 seconds and HTTP `/up` after five seconds, so no independent authenticated API interrogation or server-version inspection from the Mac is claimed.
+
+- **PASS:** Albums shows **one `Addicted To Bass 2012` row**, labelled **Various artists · 69 songs**, replacing the old app's cached one-song-per-artist rows observed before installation.
+- **PASS:** Opening it shows a 69-song album header and combined contents across performers, including Ministry of Sound mixes, Scuba, Danny Byrd, Brookes Brothers and Wiley. Initial loading completed normally.
+- **PASS:** Queue album reports **`Album queued: 69 tracks added.`**; Queue independently displays **69 tracks** and songs from different performers. This exercises complete paginated membership rather than only the first 25-song page. The first item was prepared paused at 0:00; Play was never pressed.
+- **PASS:** Player → Queue → Now Playing → Library restores the same complete 69-song album. Cleared the task-created queue and confirmed **0 tracks / Choose a track**, then returned to Albums, where the single 69-song compilation row remains. Left the updated app open on Albums with an empty queue and playback stopped.
+
+This is native installation and live browsing/queue acceptance of the already implemented fix; no new UI code was introduced. **No new recording:** the existing verified synthetic compilation demonstration remains the feature evidence, and this operational follow-up avoids recording Robin's personal catalogue/music. No personal audio was played. No fresh audible playback, background/lock/interruption/CarPlay acceptance is claimed for this build. Earlier scoped audio acceptance and the full-browser smoke-image limitation remain historical and are not erased by this result.
+
+Updated the project brief and current device guide with installation/remote acceptance, verified version/profile expiry and standard-build instructions. README/client guide remain accurate; server grouping/API semantics are unchanged from the published fix. Root API/CLI and browser suites were not repeated for this install-only task. No server restart/configuration, catalogue metadata, music files, accounts, deployment or cloud build were changed. `git diff --check`: PASS.
