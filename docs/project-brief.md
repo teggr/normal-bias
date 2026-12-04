@@ -1,5 +1,24 @@
 # Normal Bias: project brief and constraints
 
+## Physical iPhone trial accepted — 2026-12-04
+
+- [x] **iPhone trial complete.** Robin accepted closing the trial after installation, Tailscale service playback, background/locked audio and Siri recovery. The remaining individual checks and CarPlay blocker are recorded below.
+
+- [x] Basic installed-iPhone trial: Robin confirms the app is installed and open, connects to `music.rebelcraft.dev` across Tailscale, and plays audio successfully. The earlier trust/open/connect/play deferral is resolved for this trial.
+- Device Hub review shows Robin's physical **iPhone 15 Plus, iOS 27.2.1**, with a populated Library and Now Playing screen. Audible playback and the service route are user-confirmed; the review did not independently establish audible output or sustained progress.
+- This accepts the running installed build, whose source revision was not established in this review; it is not a fresh build verification of current main. The previously reported signing expiry is **2026-12-09 at 11:28 UTC** (not re-inspected or extended today).
+- Background/locked playback, system/headset commands, interruptions, seeking/queue acceptance, credential renewal/revocation, fetched-artwork refresh and CarPlay receive no new acceptance from this basic trial. No deployment or application change was performed.
+
+See [verification](verification.md#physical-iphone-trial-closeout--2026-12-04) for evidence and limits. This supersedes the 2 December trust/open/play deferral below for these exercised cases; other dated implementation and acceptance records retain their scope.
+
+## Background and Siri follow-up accepted — 2026-12-04
+
+Robin authorised extending the installed-iPhone trial to background audio and interruptions. On the same iPhone 15 Plus / iOS 27.2.1, Device Hub was used to send playing Normal Bias to Home, open Control Centre, lock/wake the phone, operate system pause/resume and invoke/dismiss Siri. Lock-screen metadata/artwork and the pause control were visible; returning to Now Playing showed playback active at approximately 3:44, after approximately 1:54 at the start. Robin explicitly confirmed: “Background/lock and Siri recovery sounded fine”. Background/locked audible playback and recovery from this Siri interruption are accepted for the installed build. This is a short trial, not prolonged reliability or call/alarm/headset interruption acceptance.
+
+Robin clarified that **CarPlay is blocked by his Apple Store application**. Record this as the user-reported current external blocker; no Apple application/entitlement state was inspected or changed, and CarPlay was not tested. Earlier CarPlay feasibility wording is historical and does not supersede this clarification.
+
+See the [follow-up verification](verification.md#background-playback-and-interruption-follow-up--2026-12-04) for separate check results and limits.
+
 ## Release 0.1.3 and deployment - 2026-12-02
 
 Robin authorised releasing and deploying 0.1.3 with `deploy4j deploy --version="0.1.3"`. Published `teggr/normal-bias:0.1.3` and `latest` for Linux/amd64, digest `sha256:73fc52d78600cbfda3d0eb73f0cbcb45807d1afbccec54c188db158116a7af8c`, from source `f63e5641524842ca17277b793c129e4da66b4777` / tag `v0.1.3`. The exact deployment command succeeded in 21 seconds; live container `296539eca26a` is healthy with zero restarts and the expected digest/source labels. Trusted public readiness/discovery returned 200; anonymous catalogue access remains 401. The previous 0.1.2 container is stopped, and shared Traefik was not restarted.
@@ -72,7 +91,7 @@ Robin clarified that laptop imports should use the authenticated API directly wi
 
 Robin authorised progressing the outstanding iPhone profile/build tasks while Developer App trust is unavailable, then requested a renewed profile. Current application source `3df996a` was locally generated with Java 21/CN1 7.0.282, built/signed and installed over `dev.normalbias.client` on iPhone 15 Plus / iOS 27.2.1. All 49 client tests, approved 18-slot icon integration, packaged login image/keyboard source, native build, strict signature and profile/entitlement checks pass. The saved development IPA is refreshed and verified.
 
-The initial signing build reused the old profile. Following Apple's documented automatic-signing refresh procedure, backed up/removed only Normal Bias's eligible cached profile and rebuilt. The installed build now contains a profile created **2026-12-02 11:28:13 UTC**, expiring **2026-12-09 11:28:13 UTC**, superseding 4 December. Developer Mode is enabled; Developer App trust/manual opening remain deferred. Physical cassette/login/keyboard, signed-in/locked/interruption acceptance and actual phone recording remain open.
+The initial signing build reused the old profile. Following Apple's documented automatic-signing refresh procedure, backed up/removed only Normal Bias's eligible cached profile and rebuilt. The installed build now contains a profile created **2026-12-02 11:28:13 UTC**, expiring **2026-12-09 11:28:13 UTC**, superseding 4 December. At that 2 December checkpoint, Developer Mode was enabled and Developer App trust/manual opening were deferred. The 4 December acceptance above supersedes the open/play/background/locked/Siri gates; cassette/login/keyboard details, signed-in relaunch restoration, other interruptions and actual phone recording were not newly checked.
 
 The historical HTTP19545 build origin is retained, but its Wi-Fi bridge is stopped; later phone testing needs a reachable authorised endpoint. No launch, trust change, service/bridge restart, library change or deployment occurred. The [device checklist](local-device-trial.md#iphone-refresh-checkpoint--2026-12-02) and [verification](verification.md#iphone-signing-profile-renewal--2026-12-02) record artifacts, commands and remaining gates.
 

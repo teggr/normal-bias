@@ -4,6 +4,10 @@ For the proposed local-computer trial, including Android USB API forwarding and 
 
 Reviewed 2026-11-19 against merged web PoC `0b20307` plus the local Codename One skill installation. Robin requested starting to investigate Step 4 (reach a device). Target platform and account/signing setup are not yet confirmed; the sequence below is a proposal, not a claim of implemented mobile support.
 
+## Current installed-device follow-up — 2026-12-04
+
+The installed iPhone trial now also accepts audible Home/background and locked playback plus recovery after a Siri interruption, explicitly confirmed by Robin after Device Hub actions. Calls, alarms and headset interruptions are not newly verified. Robin reports CarPlay is blocked only by his Apple Store application; that external status was not independently inspected and no CarPlay run was performed. See [verification](verification.md#background-playback-and-interruption-follow-up--2026-12-04). The original build/readiness investigation below is historical.
+
 ## Simulator follow-up
 
 Robin subsequently chose a demoable desktop simulator as the immediate increment. That experience is implemented and documented in the [simulator guide](simulator-poc.md). At that checkpoint the framework media adapter was simulator-only and native audio/API access remained unresolved. The subsequent iPhone trial now shares that adapter and has private API access; Android and background media remain unverified. The gaps below describe the historical review state.

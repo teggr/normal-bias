@@ -1,5 +1,28 @@
 # Local device trial plan
 
+## iPhone trial complete — 2026-12-04
+
+Robin accepted closing the trial after the foreground, background/locked playback and Siri checks below. The remaining checks stay separately recorded.
+
+- [x] Installed app opens on Robin's physical iPhone.
+- [x] Connection to `music.rebelcraft.dev` over Tailscale works (Robin-confirmed).
+- [x] Audio playback works (Robin-confirmed).
+
+Device Hub review identified iPhone 15 Plus / iOS 27.2.1 and showed the populated Library and Now Playing. This closes the deferred trust/open/connect/play item. The previous signing expiry remains 9 December 2026 at 11:28 UTC, as reported; it was not re-inspected or renewed. See the [closeout record](verification.md#physical-iphone-trial-closeout--2026-12-04). The follow-up results below accept background/locked playback and Siri recovery; other control and failure/recovery checks retain their existing status.
+
+### Background audio
+
+- [x] Home/background and locked playback exercised through Device Hub; Robin confirms sound continued normally. Lock screen showed title, artist, artwork and an active pause control. System pause/resume was exercised, and the app returned playing.
+
+### Interruptions
+
+- [x] Siri invoked and dismissed while music was playing; Robin confirms recovery sounded fine. Returning to Now Playing showed active playback at approximately 3:44.
+- [ ] Calls, alarms and headset-disconnection recovery were not exercised in this session.
+
+### CarPlay
+
+Robin reports his Apple Store application is the only current blocker. No application/entitlement review or CarPlay test was performed. See [follow-up evidence](verification.md#background-playback-and-interruption-follow-up--2026-12-04). This follow-up supersedes the background/Siri gaps in the basic closeout above; other unchecked controls and recovery cases retain their existing status.
+
 ## iPhone refresh checkpoint — 2026-12-02
 
 The current cassette/login build is signed and installed over `dev.normalbias.client` on the connected iPhone 15 Plus / iOS 27.2.1. Its renewed profile was created **2026-12-02 11:28:13 UTC** and expires **2026-12-09 11:28:13 UTC**. The signed app and saved IPA both contain this profile. Earlier 4 December expiry statements describe superseded artifacts.
@@ -12,7 +35,7 @@ Completed in this session:
 - [x] Renew the profile using Apple's automatic-signing cache-refresh procedure; verify the later embedded expiry.
 - [x] Install the renewed build and refresh/verify the saved development IPA.
 
-Developer App trust/manual opening remain deferred at Robin's request. No launch was attempted; installation and host-side checks do not establish physical branding/login or signed-in, locked-screen audio/interruption acceptance. The initial automatic-signing build reused the old profile; backing up/removing only Normal Bias's eligible cached profile and rebuilding produced the new seven-day window. See the [renewal verification](verification.md#iphone-signing-profile-renewal--2026-12-02) for the exact procedure and results.
+At this 2 December checkpoint, Developer App trust/manual opening were deferred at Robin's request and no launch was attempted. The 4 December trial closeout above supersedes the open/play/background/locked/Siri deferral; the installation and host-side checks alone did not establish that acceptance. The initial automatic-signing build reused the old profile; backing up/removing only Normal Bias's eligible cached profile and rebuilding produced the new seven-day window. See the [renewal verification](verification.md#iphone-signing-profile-renewal--2026-12-02) for the exact procedure and results.
 
 Signed app: `client/target/iphone-refresh-20261202/DerivedData/Build/Products/Debug-iphoneos/NormalBias.app`; development IPA: `client/target/iphone-refresh-20261202/NormalBias-iphone-20261202.ipa`. Both are ignored local artifacts. Build/install commands and limits are recorded in [verification](verification.md#iphone-profile-and-branding-refresh--2026-12-02).
 
