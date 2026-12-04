@@ -2397,3 +2397,6 @@ Robin will release/deploy the API changes before the authorised iPhone update an
 ### Compilation fix review publication — 2026-12-04
 
 Robin requested committing/pushing the fix and opening a PR for server-first release. Refreshed `origin/main` to `e6ff418`; changes since the tested `fe51fc6` base are the accepted iPhone-trial documentation only, with no application/build changes. The existing tests and recording above retain their recorded scope, including the two full-smoke scroll-image failures. Publication adds no UI behaviour and requires no new recording. Reviewed the staged source/test/documentation inventory and ran `git diff --check`; generated recordings, databases and test media remain ignored. The server deployment and subsequent authorised iPhone update remain separate steps owned by the established rollout sequence.
+
+
+Published implementation commit `f30ca29` on `codex/compilation-album-grouping` in [PR #36](https://github.com/teggr/normal-bias/pull/36), targeting `main` at `e6ff418`. A documentation-only follow-up records the publication. No merge, release, deployment or iPhone installation was performed.
