@@ -41,7 +41,7 @@ class AuthRepresentations implements ResponseBodyAdvice<Object> {
                 boolean artists = request.getURI().getPath().endsWith("artists");
                 if (alphabetical) row.put("initial", BrowseOrder.initial(artists ? group.artist() : group.album()));
                 String href = artists ? "/api/library/albums?sort=alphabetical&artist=" + artist
-                        : "/api/tracks?artist=" + artist + "&album=" + URLEncoder.encode(group.album(), StandardCharsets.UTF_8);
+                        : "/api/tracks?" + (group.album().isEmpty() ? "artist=" + artist + "&" : "") + "album=" + URLEncoder.encode(group.album(), StandardCharsets.UTF_8);
                 var links = new LinkedHashMap<String, Link>();
                 links.put("contents", link(href + "&limit=" + page.limit(), "GET"));
                 links.put("artwork", link("/api/tracks/" + row.get("trackId") + "/artwork", "GET"));
@@ -65,8 +65,9 @@ class AuthRepresentations implements ResponseBodyAdvice<Object> {
         result.put("_links", links); return result;
     }
     private Link album(Track track) {
-        return link("/api/library/albums?artist=" + URLEncoder.encode(Objects.toString(track.artist(), ""), StandardCharsets.UTF_8)
-                + "&album=" + URLEncoder.encode(Objects.toString(track.album(), ""), StandardCharsets.UTF_8) + "&limit=25", "GET");
+        return link("/api/library/albums?" + (track.album() == null || track.album().isEmpty()
+                ? "artist=" + URLEncoder.encode(Objects.toString(track.artist(), ""), StandardCharsets.UTF_8) + "&" : "")
+                + "album=" + URLEncoder.encode(Objects.toString(track.album(), ""), StandardCharsets.UTF_8) + "&limit=25", "GET");
     }
     private Map<String, Object> demoTrack(Track track) {
         var row = map(track);

@@ -261,3 +261,10 @@ After `./client/build-web.sh`, run `node client/tests/artist-queue.cjs` with Jav
 `RecordArtwork` clips to each scrolling ancestor's stationary viewport, adding its own scroll offset back to the framework's absolute content position. Covers and generated sleeves must remain visible as rows enter view, including later API pages; thumbnails must stay below fixed chrome. This corrects painting geometry without changing artwork loading/cache or pagination policies.
 
 Run `RECORD_DEMO=1 node client/tests/scrolled-artwork.cjs` after `./client/build-web.sh` with Java 21 and local Chromium/FFmpeg. The isolated loopback demo seeds 36 synthetic tracks with cyan embedded covers, opens their album, checks actual cover pixels at the top, after scrolling, beyond the first 25 tracks and after returning, and compares fixed header/mini-player pixels for overdraw. It uses an empty player, records a silent visual flow, blocks service workers and stops its own API. Evidence is ignored under `client/target/recordings/scrolled-artwork/`.
+
+
+## Compilation albums — 2026-12-04
+
+Album membership, display artist, counts, search and contents are defined by the API. The client follows advertised album/contents/next links and displays `Various artists` for mixed-performer albums; it does not merge song rows itself. Named album navigation no longer uses the display artist as a song filter when rebuilding a view. Artists can open a compilation's complete contents, while Queue artist still adds only that artist's tracks. See [API compatibility and server-first rollout](local-poc.md#compilation-album-compatibility-and-rollout--2026-12-04). Exact title grouping can combine unrelated releases with identical titles; no release matching or tag rewrite is implied.
+
+Focused synthetic browser check after both builds: `node client/tests/compilation-albums.cjs`. It checks a 31-performer album, artist/song navigation and complete paginated album queuing, and exports a silent browsing demonstration under `client/target/recordings/compilation-albums/`.
