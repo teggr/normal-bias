@@ -19,7 +19,7 @@ mvn -f "$client_dir/pom.xml" -B -ntp package -Pnative-trial \
     -Dcodename1.arg.ios.deployment_target=17.0 \
     -Dcodename1.arg.ios.carplay.audio=false \
     -Dcodename1.arg.ios.plistInject="$plist"
-project="$client_dir/common/target/client-common-0.1.3-ios-source/NormalBias.xcodeproj"
+project="$client_dir/common/target/client-common-0.1.4-ios-source/NormalBias.xcodeproj"
 test -f "$project/project.pbxproj" || { printf 'No generated Xcode project\n' >&2; exit 1; }
 python3 "$client_dir/prepare-ios-icons.py" "$project"
 printf 'Local trial Xcode project: %s\nAPI origin: %s\nSelect your signing team in Xcode or pass DEVELOPMENT_TEAM to xcodebuild.\n' "$project" "$NORMALBIAS_API_ORIGIN"

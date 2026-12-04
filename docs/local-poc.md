@@ -10,9 +10,9 @@ Requires a **Java 21 JDK** (including the compiler) and Maven 3.6.3+. Applicatio
 
 ```sh
 mvn clean verify
-java -jar api/target/normal-bias-api-0.1.3.jar --normalbias.auth.mode=demo
+java -jar api/target/normal-bias-api-0.1.4.jar --normalbias.auth.mode=demo
 # Another terminal, from the repository root:
-java -jar cli/target/normal-bias-cli-0.1.3.jar api/src/test/resources
+java -jar cli/target/normal-bias-cli-0.1.4.jar api/src/test/resources
 ```
 
 The server binds to `127.0.0.1:8080`. Keep this binding for demo mode; startup rejects non-loopback demo binds. Required mode has server accounts/sessions and accepts HTTP by default (`normalbias.auth.require-https=true` requires direct HTTPS and returns 426 for plain API requests); shared-client login and scoped playback are integrated, while public deployment remains deferred. A separate explicitly opted-in `private-demo` mode permits read-only catalogue/artwork/audio on a literal RFC1918 IPv4 bind, denies account/upload/management routes and is intended only for the isolated LAN phone demo. It does not change loopback-only `demo` or control required-mode transport; see the [authentication guide](authentication.md) and [device helper](local-device-trial.md#authorised-http-phone-demo--2026-11-26). The service uses local SQLite WAL storage. Multiple application instances on the same host may share the complete library directory using the documented operation/worker locks; network-filesystem and multi-host SQLite are unsupported. The repository includes container/deploy4j configuration, but no deployment is performed automatically.
@@ -20,8 +20,8 @@ The server binds to `127.0.0.1:8080`. Keep this binding for demo mode; startup r
 To use a separate test data directory and loopback port:
 
 ```sh
-java -jar api/target/normal-bias-api-0.1.3.jar --normalbias.auth.mode=demo --server.port=8081 --normalbias.data-dir=/tmp/normal-bias-demo
-java -jar cli/target/normal-bias-cli-0.1.3.jar api/src/test/resources http://127.0.0.1:8081
+java -jar api/target/normal-bias-api-0.1.4.jar --normalbias.auth.mode=demo --server.port=8081 --normalbias.data-dir=/tmp/normal-bias-demo
+java -jar cli/target/normal-bias-cli-0.1.4.jar api/src/test/resources http://127.0.0.1:8081
 ```
 
 The data directory contains `catalogue.sqlite` (plus its WAL/SHM sidecars), `.normal-bias-library.lock`, `music/<sha256>.mp3`, temporary `music/staging/*.part` files and preserved `music/quarantine/` entries. Files and database are ignored by Git. Preserve the database and music together when moving the collection, with the service stopped. Startup runs Flyway migrations and replays pending operations before serving HTTP. Backup/restore is deferred to deployment. See [storage reliability](storage-reliability.md) for upgrade checks, recovery and background online inspection.
@@ -169,4 +169,4 @@ Transport compatibility (2026-11-26): `/api` and `/api/auth/session` add boolean
 
 This is a semantic API change with unchanged JSON fields and endpoints. Album totals, counts, search results and alphabet offsets now refer to title-based complete albums. Artist album views also open complete albums; the artist `tracks` relation and Queue artist remain restricted to that performer's own songs. `Various artists` is display text, not a track filter or persisted artist. Existing track IDs, files, metadata, authentication, playback grants and database schema are unchanged. Existing imports acquire the grouping on the next query, with no reimport or backfill.
 
-Deploy the server change first, then refresh/rebuild clients that reconstruct an artist/album filter when returning to an album. The included Java client correction preserves complete album navigation when returning from player/queue views. An older server will continue returning split compilations, even with the new client. Robin will release/deploy the remote API before the authorised iPhone installation and remote acceptance check; this task has not changed `music.rebelcraft.dev` or the phone. Use a fresh local browser context for the recorded checks; installed native/PWA clients need their usual app update/cache refresh.
+Deploy the server change first, then refresh/rebuild clients that reconstruct an artist/album filter when returning to an album. The included Java client correction preserves complete album navigation when returning from player/queue views. An older server will continue returning split compilations, even with the new client. Release 0.1.4 packages this API and client change; deployment and remote iPhone acceptance are recorded in [verification](verification.md). Use a fresh local browser context for the recorded checks; installed native/PWA clients need their usual app update/cache refresh.
