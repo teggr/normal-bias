@@ -1,5 +1,44 @@
 # Verification record
 
+## Physical iPhone trial closeout — 2026-12-04
+
+**Result: basic installed-iPhone trial complete.** Robin explicitly reports that the app is installed on the physical iPhone, shared through Device Hub, connected across Tailscale to `music.rebelcraft.dev`, and playback works. This supersedes the earlier deferred trust/open/connect/play item. It is user acceptance of the running build, not a new build verification of current main. The review ran in the older local checkout `8b6948c`. The installed source revision/build identity was not established today. The previously reported signing expiry is 2026-12-09 at 11:28 UTC; provisioning was not re-inspected or extended.
+
+**Observed device evidence:** CUA `cua.getState()` / `cua.getApp('com.apple.dt.Devices')` identified the selected physical “Robin’s iPhone”, iPhone 15 Plus, iOS 27.2.1, separately from the listed simulators. `hub.getScreenshot()` and `hub.getAXStateAndScreenshot()` showed a populated Normal Bias Library, selected-track mini-player and subsequently Now Playing with artwork, title/artist and timeline. The final observed position was approximately 0:03 with a play control visible. Pointer input was attempted on the mini-player/player; this review did not establish a repeatable play/pause transition or sustained advancing time. Device Hub exposed its host controls rather than an app accessibility tree. No audio was captured or independently heard by the agent. Audible playback and the Tailscale/service route are explicitly Robin-confirmed rather than inferred from these pictures; the configured service address was not independently inspected.
+
+**Scope and remaining gaps:** no fresh acceptance of search, playing/paused seek, previous/next/completion, network loss/retry, queue clear, locked/background audio, headset/system commands, calls/interruption recovery, credential renewal/revocation, fetched-artwork refresh or CarPlay. No new app build, install, signing, trust/certificate change, service configuration or deployment was performed. Existing records of those features retain their original dates and limits.
+
+**Documentation/checks:** updated the project brief, device trial status and historical native readiness entry; reviewed README and existing feature/build guides. No build commands or implementation contracts changed. Preserved existing uncommitted documentation and unrelated files. Documentation-only closeout: no application/UI behaviour changed, so a new demo recording is not applicable; no personal-music recording was created. Build/test suites and browser smoke tests were not rerun because no application source changed. `git diff --check`: PASS.
+
+
+## Background playback and interruption follow-up — 2026-12-04
+
+Source/environment: continuing the installed physical iPhone 15 Plus / iOS 27.2.1 trial through macOS Device Hub using CUA. Installed source revision remains unknown; no build, installation, service change or deployment occurred. Robin explicitly authorised background/interruption checks. This entry supersedes only the corresponding background/Siri gaps in the basic closeout above.
+
+### Background audio
+
+**PASS for this short trial, with audible output confirmed by Robin.** Started with Now Playing showing approximately 1:54 and a pause control. Used Device Hub's Controls → Home; the Home screen retained the active media indicator. Opened Control Centre by a downward gesture; it showed the same track artwork/title/artist and pause control. Controls → Lock produced a black screen. Home woke the lock screen, showing title/artist/artwork, a pause control and approximately 2:46 elapsed. A lock-screen pause click was followed by approximately 2:47 and subsequently a play control in Control Centre. System resume changed that control back to pause. After the interruption check, App Switcher → Normal Bias restored Now Playing at approximately 3:44 with a pause control. No seek was made during the trial. App-switcher preview was stale (approximately 2:00) and was not used as live position evidence.
+
+### Interruptions
+
+**PASS for the exercised Siri interruption, with audible recovery confirmed by Robin.** While playback was active after system resume, used Controls → Siri. The Siri orb and microphone indicator appeared. Dismissed with Home, then returned via App Switcher to Normal Bias; live Now Playing was still playing at approximately 3:44. In response to the explicit question about sound through Home/lock and Siri recovery, Robin selected **“Background/lock and Siri recovery sounded fine”**. This is direct listener confirmation in addition to the visual checks; the agent did not independently hear or capture the phone output. Siri invocation/recovery does not establish call, alarm, headset-disconnection or network-interruption behaviour; those were not exercised. No calls or messages were placed and no network settings were changed.
+
+### CarPlay
+
+**Blocked externally, per Robin:** his Apple Store application is the only current blocker. No Apple account/application/entitlement status was inspected or changed and no CarPlay device session was run. This records Robin's clarification without claiming CarPlay acceptance or an independently verified approval state.
+
+### Evidence and documentation checks
+
+Actual UI operations: CUA `cua.getApp('com.apple.dt.Devices')`, `hub.getAXState()`, `hub.getScreenshot()`, Controls menu Home/Lock/Siri/App Switcher, pointer gestures and media-control clicks. Captures immediately after input sometimes showed the preceding screen; subsequent screenshots were read before judging outcomes. No screenshot files or personal-music media were exported. Device Hub's Controls → Record Screen was visibly disabled for this physical phone, and CUA exposes screenshots rather than phone-audio capture. A verified recording with actual iPhone sound was therefore unavailable; visual observations plus Robin's direct listening confirmation are the evidence, not an equivalent recorded artifact. No UI/code was changed, so this acceptance/documentation task does not require a new feature-demo recording.
+
+Updated project brief, local trial and native readiness notes with the separate background, interruption and CarPlay outcomes. Reviewed README and feature/build guides; no commands or implementation contracts changed. Application builds, automated tests and browser checks were not rerun for this documentation-only follow-up. `git diff --check`: PASS. Left Normal Bias foregrounded on Now Playing with playback active, matching the active playback at the start.
+
+
+## Trial closure and PR preparation — 2026-12-04
+
+Robin accepted closing the iPhone trial and requested a documentation commit and pull request. The local record was committed as `d94e7a1` on an older checkout. Fetched `origin/main` at `fe51fc6` and carried the four relevant trial documentation updates onto `codex/iphone-trial-acceptance`, preserving newer release/deployment and native build records. The unrelated older operational-refresh entry was not copied over. Updated the 2 December trust/open deferral with a pointer to the 4 December results. Reviewed README and current guides; no command or application changes are needed. `git diff --check` passed. No build/test or new recording is required for this documentation-only PR preparation. The unrelated untracked `.DS_Store` is excluded. No merge or deployment was requested.
+
+
 ## Base-branch merge - 2026-12-02
 
 Merged `origin/main` at `7b232709e3a5b3dda00238670b0d60ceaf1deae5` into `teggr-remote-cli-uploads` after fetching and confirming the local branch matched its published head. Incoming changes are three documentation-only iPhone progress commits. Resolved the two top-of-file conflicts by retaining both the upload/release records and the incoming iPhone profile/build history. The device guide merged automatically and retains the 0.1.3 command paths.

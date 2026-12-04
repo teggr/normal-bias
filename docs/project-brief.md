@@ -1,5 +1,24 @@
 # Normal Bias: project brief and constraints
 
+## Physical iPhone trial accepted — 2026-12-04
+
+- [x] **iPhone trial complete.** Robin accepted closing the trial after installation, Tailscale service playback, background/locked audio and Siri recovery. The remaining individual checks and CarPlay blocker are recorded below.
+
+- [x] Basic installed-iPhone trial: Robin confirms the app is installed and open, connects to `music.rebelcraft.dev` across Tailscale, and plays audio successfully. The earlier trust/open/connect/play deferral is resolved for this trial.
+- Device Hub review shows Robin's physical **iPhone 15 Plus, iOS 27.2.1**, with a populated Library and Now Playing screen. Audible playback and the service route are user-confirmed; the review did not independently establish audible output or sustained progress.
+- This accepts the running installed build, whose source revision was not established in this review; it is not a fresh build verification of current main. The previously reported signing expiry is **2026-12-09 at 11:28 UTC** (not re-inspected or extended today).
+- Background/locked playback, system/headset commands, interruptions, seeking/queue acceptance, credential renewal/revocation, fetched-artwork refresh and CarPlay receive no new acceptance from this basic trial. No deployment or application change was performed.
+
+See [verification](verification.md#physical-iphone-trial-closeout--2026-12-04) for evidence and limits. This supersedes the 2 December trust/open/play deferral below for these exercised cases; other dated implementation and acceptance records retain their scope.
+
+## Background and Siri follow-up accepted — 2026-12-04
+
+Robin authorised extending the installed-iPhone trial to background audio and interruptions. On the same iPhone 15 Plus / iOS 27.2.1, Device Hub was used to send playing Normal Bias to Home, open Control Centre, lock/wake the phone, operate system pause/resume and invoke/dismiss Siri. Lock-screen metadata/artwork and the pause control were visible; returning to Now Playing showed playback active at approximately 3:44, after approximately 1:54 at the start. Robin explicitly confirmed: “Background/lock and Siri recovery sounded fine”. Background/locked audible playback and recovery from this Siri interruption are accepted for the installed build. This is a short trial, not prolonged reliability or call/alarm/headset interruption acceptance.
+
+Robin clarified that **CarPlay is blocked by his Apple Store application**. Record this as the user-reported current external blocker; no Apple application/entitlement state was inspected or changed, and CarPlay was not tested. Earlier CarPlay feasibility wording is historical and does not supersede this clarification.
+
+See the [follow-up verification](verification.md#background-playback-and-interruption-follow-up--2026-12-04) for separate check results and limits.
+
 ## Release 0.1.3 and deployment - 2026-12-02
 
 Robin authorised releasing and deploying 0.1.3 with `deploy4j deploy --version="0.1.3"`. Published `teggr/normal-bias:0.1.3` and `latest` for Linux/amd64, digest `sha256:73fc52d78600cbfda3d0eb73f0cbcb45807d1afbccec54c188db158116a7af8c`, from source `f63e5641524842ca17277b793c129e4da66b4777` / tag `v0.1.3`. The exact deployment command succeeded in 21 seconds; live container `296539eca26a` is healthy with zero restarts and the expected digest/source labels. Trusted public readiness/discovery returned 200; anonymous catalogue access remains 401. The previous 0.1.2 container is stopped, and shared Traefik was not restarted.
@@ -72,7 +91,7 @@ Robin clarified that laptop imports should use the authenticated API directly wi
 
 Robin authorised progressing the outstanding iPhone profile/build tasks while Developer App trust is unavailable, then requested a renewed profile. Current application source `3df996a` was locally generated with Java 21/CN1 7.0.282, built/signed and installed over `dev.normalbias.client` on iPhone 15 Plus / iOS 27.2.1. All 49 client tests, approved 18-slot icon integration, packaged login image/keyboard source, native build, strict signature and profile/entitlement checks pass. The saved development IPA is refreshed and verified.
 
-The initial signing build reused the old profile. Following Apple's documented automatic-signing refresh procedure, backed up/removed only Normal Bias's eligible cached profile and rebuilt. The installed build now contains a profile created **2026-12-02 11:28:13 UTC**, expiring **2026-12-09 11:28:13 UTC**, superseding 4 December. Developer Mode is enabled; Developer App trust/manual opening remain deferred. Physical cassette/login/keyboard, signed-in/locked/interruption acceptance and actual phone recording remain open.
+The initial signing build reused the old profile. Following Apple's documented automatic-signing refresh procedure, backed up/removed only Normal Bias's eligible cached profile and rebuilt. The installed build now contains a profile created **2026-12-02 11:28:13 UTC**, expiring **2026-12-09 11:28:13 UTC**, superseding 4 December. At that 2 December checkpoint, Developer Mode was enabled and Developer App trust/manual opening were deferred. The 4 December acceptance above supersedes the open/play/background/locked/Siri gates; cassette/login/keyboard details, signed-in relaunch restoration, other interruptions and actual phone recording were not newly checked.
 
 The historical HTTP19545 build origin is retained, but its Wi-Fi bridge is stopped; later phone testing needs a reachable authorised endpoint. No launch, trust change, service/bridge restart, library change or deployment occurred. The [device checklist](local-device-trial.md#iphone-refresh-checkpoint--2026-12-02) and [verification](verification.md#iphone-signing-profile-renewal--2026-12-02) record artifacts, commands and remaining gates.
 
@@ -177,7 +196,6 @@ Delivered this session: explicit read-only private-LAN HTTP demo mode without we
 Current shared sources passed simulator remembered sign-in, real grant expiry/paused seek/renewal, service restart/reconnect and operator revocation (10 native session/media checks plus four network checks). Separate grant checks rejected later Range/HEAD/renewal after parent revocation. A verified native recording contains actual simulator app sound. The isolated Plus simulator is left paused for review. See [verification](verification.md) for commands, recordings and distinctions between direct, user-reported and simulator evidence.
 
 Still open: physical authenticated HTTPS sign-in/keyboard, locked-track change/interruption and actual physical-device audio recording. Public deployment, backup and retained authenticated-service migration remain separate scope. Current Personal Team provisioning expires **2026-11-27 10:13:37 UTC**; successful simulator checks do not extend signing validity or establish physical acceptance. The dated preparation/history below is preserved; this checkpoint describes the final session state.
-
 
 ## HTTP iPhone demo — explicitly authorised 2026-11-26
 
@@ -501,11 +519,9 @@ The implementation is submitted in [PR #9](https://github.com/teggr/normal-bias/
 
 Robin subsequently requested validating embedded artwork against the real Uploads albums. A separate disposable loopback API confirmed 12/12 Roxy embedded covers and 12/12 Oasis missing covers; all 24 source/served audio hashes match. No external lookup, fetched-cover acceptance, iPhone interaction or change to the retained trial service/library occurred. This bounded manual check does not change the synthetic-only automated-fixture/recording rule.
 
-
 ## Latest local phone/service refresh — 2026-11-20
 
 Robin requested the latest app on the existing iPhone and the service running with the authorised Roxy Music/Oasis albums. Merged main `6162c1e` was locally built, signed, installed and launched on the iPhone 15 Plus, with CarPlay disabled for the existing Personal Team signing route. The latest API and matching web assets now serve the same retained private library at `192.168.1.205:18082`: 12 Roxy Music tracks, 12 Oasis tracks and two synthetic clips. All 24 original upload hashes already matched catalogue IDs, so no re-upload was needed. The existing V3 artwork migration applied successfully. This supersedes the earlier artwork session's no-install checkpoint only for build/install/launch; fresh physical fetched-cover refresh and playback acceptance are still unverified. No new UI implementation, cloud build, public deployment or CarPlay entitlement/account change was performed. See [verification](verification.md) for commands, checks and service lifecycle details.
-
 
 ## Automatic service-side artwork correction — authorised 2026-11-20
 
@@ -521,7 +537,6 @@ Oasis artwork retry follow-up (2026-11-20): Robin reported the covers still abse
 The automatic retry subsequently succeeded at 14:46 UTC: all twelve Oasis tracks now serve the fetched cover with recorded automatic provenance, alongside all twelve unchanged Roxy embedded covers. This supersedes the previous pending-provider result. The existing paused phone session still showed placeholders after a session-preserving return; force reopening was blocked by automatic approval review because the queue is in memory, and approval was requested. Physical display refresh remains a gap until confirmed.
 
 Robin then approved force reopening the paused phone app, including clearing its one-track in-memory queue. At 14:53 UTC the restart succeeded and Device Hub directly showed the fetched Oasis cover on the physical iPhone's visible Library rows. The reported missing Oasis display is resolved after that restart; passive refresh and the intermittent browser metadata-thumbnail gap remain distinct limitations in the verification record.
-
 
 ## Close artwork refresh gap — authorised 2026-11-20
 
@@ -596,7 +611,6 @@ Robin accepted the delivered UI and consolidated simulator apps, then requested 
 
 Robin reported grey squares behind highlighted player buttons on larger layouts. The shared wheel now paints its existing background using its absolute position relative to the current graphics translation so button-only repaints restore the wheel at the correct origin. This is a presentation bug fix; player geometry, playback, queue and API policy are unchanged. Actual verification and platform limits are recorded in [verification](verification.md).
 
-
 ## Artist queue action — authorised 2026-11-26
 
 Robin requested an artist-header queue button matching albums. Implemented a vertically centred amber Queue artist + using the existing Graphite hardware component. It appends the artist's complete catalogue across albums in server catalogue order through an additive advertised GET `tracks` relation, deduplicating existing entries. Album queue loading/cancellation, atomic failure/cap handling, the existing 200-track bound, paused preparation of the first item and preservation of active media apply. Album → artist Back restores the affordance. This supersedes the earlier artist-header no-queue-action boundary for this specific action. No persistent queue migration, schema, authentication policy, media-adapter, retained-service update, simulator install or deployment is included. DESIGN/client/API guides describe the delivered behavior; verification records actual checks and limits.
@@ -615,11 +629,9 @@ Robin accepted the delivered artist queue and simulator refresh and requested co
 
 Robin reported the larger-view Queue glyph shifting left when highlighted. Its active theme now explicitly centres the glyph, matching the neutral hardware button in every interactive state. This is a presentation correction within the existing circular control; verification records actual checks and recording evidence.
 
-
 ## Scrolled list artwork correction — 2026-11-26
 
 Robin reported missing row covers after the first visible list screen. Correct the shared artwork painter's scroll-viewport clipping so newly visible rows retain covers/fallback sleeves, including later pages, while preserving fixed header/mini-player boundaries and existing bounded artwork/cache policies. This is a rendering correction, with no API or authorisation change.
-
 
 ## Authentication acceptance repeated in simulator — 2026-11-26
 

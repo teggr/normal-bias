@@ -1,5 +1,28 @@
 # Local device trial plan
 
+## iPhone trial complete — 2026-12-04
+
+Robin accepted closing the trial after the foreground, background/locked playback and Siri checks below. The remaining checks stay separately recorded.
+
+- [x] Installed app opens on Robin's physical iPhone.
+- [x] Connection to `music.rebelcraft.dev` over Tailscale works (Robin-confirmed).
+- [x] Audio playback works (Robin-confirmed).
+
+Device Hub review identified iPhone 15 Plus / iOS 27.2.1 and showed the populated Library and Now Playing. This closes the deferred trust/open/connect/play item. The previous signing expiry remains 9 December 2026 at 11:28 UTC, as reported; it was not re-inspected or renewed. See the [closeout record](verification.md#physical-iphone-trial-closeout--2026-12-04). The follow-up results below accept background/locked playback and Siri recovery; other control and failure/recovery checks retain their existing status.
+
+### Background audio
+
+- [x] Home/background and locked playback exercised through Device Hub; Robin confirms sound continued normally. Lock screen showed title, artist, artwork and an active pause control. System pause/resume was exercised, and the app returned playing.
+
+### Interruptions
+
+- [x] Siri invoked and dismissed while music was playing; Robin confirms recovery sounded fine. Returning to Now Playing showed active playback at approximately 3:44.
+- [ ] Calls, alarms and headset-disconnection recovery were not exercised in this session.
+
+### CarPlay
+
+Robin reports his Apple Store application is the only current blocker. No application/entitlement review or CarPlay test was performed. See [follow-up evidence](verification.md#background-playback-and-interruption-follow-up--2026-12-04). This follow-up supersedes the background/Siri gaps in the basic closeout above; other unchecked controls and recovery cases retain their existing status.
+
 ## iPhone refresh checkpoint — 2026-12-02
 
 The current cassette/login build is signed and installed over `dev.normalbias.client` on the connected iPhone 15 Plus / iOS 27.2.1. Its renewed profile was created **2026-12-02 11:28:13 UTC** and expires **2026-12-09 11:28:13 UTC**. The signed app and saved IPA both contain this profile. Earlier 4 December expiry statements describe superseded artifacts.
@@ -12,7 +35,7 @@ Completed in this session:
 - [x] Renew the profile using Apple's automatic-signing cache-refresh procedure; verify the later embedded expiry.
 - [x] Install the renewed build and refresh/verify the saved development IPA.
 
-Developer App trust/manual opening remain deferred at Robin's request. No launch was attempted; installation and host-side checks do not establish physical branding/login or signed-in, locked-screen audio/interruption acceptance. The initial automatic-signing build reused the old profile; backing up/removing only Normal Bias's eligible cached profile and rebuilding produced the new seven-day window. See the [renewal verification](verification.md#iphone-signing-profile-renewal--2026-12-02) for the exact procedure and results.
+At this 2 December checkpoint, Developer App trust/manual opening were deferred at Robin's request and no launch was attempted. The 4 December trial closeout above supersedes the open/play/background/locked/Siri deferral; the installation and host-side checks alone did not establish that acceptance. The initial automatic-signing build reused the old profile; backing up/removing only Normal Bias's eligible cached profile and rebuilding produced the new seven-day window. See the [renewal verification](verification.md#iphone-signing-profile-renewal--2026-12-02) for the exact procedure and results.
 
 Signed app: `client/target/iphone-refresh-20261202/DerivedData/Build/Products/Debug-iphoneos/NormalBias.app`; development IPA: `client/target/iphone-refresh-20261202/NormalBias-iphone-20261202.ipa`. Both are ignored local artifacts. Build/install commands and limits are recorded in [verification](verification.md#iphone-profile-and-branding-refresh--2026-12-02).
 
@@ -240,7 +263,6 @@ To pair with current Xcode, connect/unlock/trust the iPhone and open **Xcode →
 
 See [verification](verification.md) for actual results and remaining gates, and [native readiness](native-build-readiness.md) for earlier investigation and cloud alternatives. The baseline passed signing, installation and process launch on the selected phone; Robin confirmed the screen renders. The final foreground integration build also passed signing/install/launch, and Robin confirmed both tracks load and audible playback works. Robin also confirmed all playback/queue checks pass and search works. Search submission and Reset now open Library to reveal catalogue results when starting from Queue. Robin confirmed the updated search navigation and network recovery checks pass: Wi-Fi off → Search error → Wi-Fi on → Reset restores the catalogue. Final layout/long-metadata acceptance and the saved device recording remain unconfirmed and are tracked separately in verification.md.
 
-
 ## Retained two-album trial library — 2026-11-20
 
 Robin explicitly authorised the 24 MP3s in `$HOME/Uploads` for a private two-album listening trial. They were uploaded with the Java CLI (12 Oasis, 12 Roxy Music), together with the existing two synthetic clips, into the ignored `data/device-trial-albums/` directory. All 24 source-file SHA-256 hashes match imported catalogue IDs. The source files are unchanged. No real music is committed or used in automated test fixtures/recordings.
@@ -288,11 +310,9 @@ Final physical acceptance on 2026-11-20: Robin confirmed lock-screen seeking wor
 
 The album matching/preview/accept flow and revisioned artwork refresh are implemented in shared Java and verified in the browser against a disposable synthetic API. Robin explicitly requested no iPhone connections in this session to avoid conflicting runs. No new native generation, signing, install or phone UI action was performed. The existing private service and retained album library remain untouched. The iOS path requests fresh system artwork after acceptance without reopening media or resetting the system timeline, but lock-screen refresh/background/seek after a fetched cover remains unverified. Do not treat the prior embedded-cover acceptance above as evidence for it. See [verification](verification.md) and the [artwork guide](album-artwork.md).
 
-
 ## Automatic artwork service and simplified phone app — 2026-11-20
 
 The manual image action and matching form are removed. Missing covers are processed by the API without the phone being open; Now Playing information shows track details. Visible clients poll the persisted artwork revision every ten seconds and refresh after a change without reopening media. A suspended phone picks up the update when its form timer resumes. Start the ordinary retained-library service command above to enable background processing by default; append `--normalbias.artwork.background-enabled=false` for isolated offline/synthetic operation. See the [artwork guide](album-artwork.md) and fresh dated [verification](verification.md); earlier manual-flow and no-install checkpoints are historical.
-
 
 ## Artwork refresh recovery acceptance — 2026-11-20
 
