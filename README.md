@@ -110,6 +110,7 @@ Start with the [local API/CLI guide](docs/local-poc.md) and [web client guide](d
 - [Album artwork](docs/album-artwork.md)
 - [Storage migrations, recovery and online inspection](docs/storage-reliability.md)
 - [Local iPhone trial](docs/local-device-trial.md)
+- [Personal iPhone release plan for TestFlight and CarPlay](docs/ios-release-plan.md)
 - [CarPlay prototype and signing gate](docs/carplay-poc.md)
 - [Verification history and platform limitations](docs/verification.md)
 - [Instructions for coding agents](AGENTS.md)
