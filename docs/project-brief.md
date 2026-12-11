@@ -1,5 +1,7 @@
 # Normal Bias: project brief and constraints
 
+The [personal iPhone release plan](ios-release-plan.md) records the proposed TestFlight and CarPlay route for later implementation. Publisher identity, bundle ID and SKU remain open.
+
 ## Physical iPhone trial accepted — 2026-12-04
 
 - [x] **iPhone trial complete.** Robin accepted closing the trial after installation, Tailscale service playback, background/locked audio and Siri recovery. The remaining individual checks and CarPlay blocker are recorded below.
