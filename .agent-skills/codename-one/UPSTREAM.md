@@ -6,4 +6,4 @@ The getting-started guide describes this authoring skill: https://www.codenameon
 
 `SKILL.md`, `references/`, `templates/` and `tools/` are upstream files. `UPSTREAM-LICENSE` and `UPSTREAM-NOTICE` preserve the repository licensing notices. This provenance file is local. `.agents/skills/codename-one` links here for Codex discovery while retaining upstream's `.agent-skills/codename-one` tool paths.
 
-For refreshes, review upstream changes and compatibility with the pinned Normal Bias client before replacing this snapshot; update this commit and the verification record. Do not automatically upgrade framework dependencies or run upstream update tools. The project-specific rules in root `AGENTS.md` take precedence.
+For refreshes, review upstream changes and compatibility with the pinned Normal Bias client before replacing this snapshot; update this commit and the verification record. Do not automatically upgrade framework dependencies or run upstream update tools. The project-specific rules in root `.github/copilot-instructions.md` take precedence.
