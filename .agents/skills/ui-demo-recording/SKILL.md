@@ -15,7 +15,7 @@ Treat the recording as part of finishing the task, not optional follow-up work. 
 
 ## Plan the evidence
 
-1. Read the root `AGENTS.md`, `docs/project-brief.md`, `docs/client-poc.md` and the task's acceptance criteria. Respect the user's chosen platform and current scope.
+1. Read the root `.github/copilot-instructions.md`, `docs/project-brief.md`, `docs/client-poc.md` and the task's acceptance criteria. Respect the user's chosen platform and current scope.
 2. Pick a short path that makes the change easy to assess. Aim for 30–90 seconds, adjusting to the task rather than padding the clip. Show the relevant input, action and visible outcome at readable scale.
 3. For a bug fix, reproduce the trigger and demonstrate the corrected result. Include a before clip only if the old behaviour was actually reproduced and recording it is safe. Otherwise describe the original problem separately; never stage a fake failure.
 4. Include a relevant empty/error/recovery state when the change concerns those states. For playback changes, demonstrate the affected controls and observable progress; for search, show the query and matching/no-match results. Keep playback running during another interaction when that continuity is part of the feature.
