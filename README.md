@@ -112,4 +112,4 @@ Start with the [local API/CLI guide](docs/local-poc.md) and [web client guide](d
 - [Local iPhone trial](docs/local-device-trial.md)
 - [CarPlay prototype and signing gate](docs/carplay-poc.md)
 - [Verification history and platform limitations](docs/verification.md)
-- [Instructions for coding agents](AGENTS.md)
+- [Instructions for coding agents](.github/copilot-instructions.md)
