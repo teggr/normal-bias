@@ -2400,3 +2400,7 @@ Robin requested committing/pushing the fix and opening a PR for server-first rel
 
 
 Published implementation commit `f30ca29` on `codex/compilation-album-grouping` in [PR #36](https://github.com/teggr/normal-bias/pull/36), targeting `main` at `e6ff418`. A documentation-only follow-up records the publication. No merge, release, deployment or iPhone installation was performed.
+
+## Personal iPhone release plan — 2026-12-11
+
+Documentation-only update in the local checkout. Checked whitespace with `git diff --check` and the new plan with `git diff --no-index --check /dev/null docs/ios-release-plan.md`. Verified the prototype reference with `git cat-file -e f3ff81a:docs/carplay-poc.md`. Application builds, device tests and UI recording were skipped because this change records a future release procedure.
