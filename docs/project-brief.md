@@ -1,5 +1,9 @@
 # Normal Bias: project brief and constraints
 
+## Deployment target reconfiguration prepared - 2026-12-29
+
+The prepared `config/deploy.yml` now targets `https://play.rebelcraft.dev` at `167.233.69.173`, uses SSH user `root`, requests Let's Encrypt HTTP-01 validation, and mounts host `/normal-bias-data` at `/var/lib/normal-bias`. This updates the prepared configuration only; no deployment, host/DNS/firewall change, data migration, or live acceptance was performed. Before deployment, verify the host and SSH key, DNS and network access, that the shared Traefik exposes HTTP port 80 for HTTP-01, and that the new storage path is dedicated and safe to use. Historical deployment records below describe the prior live target and remain historical.
+
 ## Physical iPhone trial accepted — 2026-12-04
 
 - [x] **iPhone trial complete.** Robin accepted closing the trial after installation, Tailscale service playback, background/locked audio and Siri recovery. The remaining individual checks and CarPlay blocker are recorded below.

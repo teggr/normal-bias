@@ -8,9 +8,9 @@ minimum_version: 0.0.6
 servers:
   web:
     hosts:
-      - 100.81.113.45
+      - 167.233.69.173
     labels:
-      traefik.http.routers.normal-bias-web.rule: "Host(`music.rebelcraft.dev`)"
+      traefik.http.routers.normal-bias-web.rule: "Host(`play.rebelcraft.dev`)"
       traefik.http.routers.normal-bias-web.entrypoints: "websecure"
       traefik.http.routers.normal-bias-web.tls: "true"
       traefik.http.routers.normal-bias-web.tls.certresolver: "letsencrypt"
@@ -34,7 +34,7 @@ registry:
     - DOCKER_PASSWORD
 
 ssh:
-  user: ubuntu
+  user: root
   port: 22
   key_path:
     - PRIVATE_KEY
@@ -58,19 +58,10 @@ traefik:
     entryPoints.web.http.redirections.entrypoint.permanent: true
     certificatesResolvers.letsencrypt.acme.email: "robin@tegg.me.uk"
     certificatesResolvers.letsencrypt.acme.storage: "/letsencrypt/acme.json"
-    certificatesResolvers.letsencrypt.acme.dnschallenge: true
-    certificatesResolvers.letsencrypt.acme.dnschallenge.provider: "porkbun"
-    certificatesResolvers.letsencrypt.acme.dnschallenge.resolvers: "1.1.1.1:53,8.8.8.8:53"
-    certificatesResolvers.letsencrypt.acme.dnschallenge.propagation.disableANSChecks: true
-    certificatesResolvers.letsencrypt.acme.dnschallenge.propagation.requireAllRNS: true
-  env:
-    clear:
-      PORKBUN_PROPAGATION_TIMEOUT: "2400"
-    secret:
-      - PORKBUN_API_KEY
-      - PORKBUN_SECRET_API_KEY
+    certificatesResolvers.letsencrypt.acme.httpchallenge: true
+    certificatesResolvers.letsencrypt.acme.httpchallenge.entrypoint: "web"
 
 stop_wait_time: 60
 retain_containers: 2
 volumes:
-  - /data:/var/lib/normal-bias
+  - /normal-bias-data:/var/lib/normal-bias
