@@ -40,7 +40,9 @@ ssh:
     - PRIVATE_KEY
   key_passphrase:
     - PRIVATE_KEY_PASSPHRASE
-  strict_host_key_checking: false
+  known_hosts_path:
+    - KNOWN_HOSTS_PATH
+  strict_host_key_checking: true
 
 # Shared with Articulate and Storybook: do not recreate or change independently.
 # These published ports require host firewall and tailnet access controls.

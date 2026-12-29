@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>dev.normalbias.client</groupId>
   <artifactId>client</artifactId>
-  <version>0.1.3</version>
+  <version>0.1.4</version>
   <packaging>pom</packaging>
   <name>Normal Bias client</name>
   <description>Codename One web listening prototype for the Normal Bias API</description>
