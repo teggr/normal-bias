@@ -1,5 +1,11 @@
 # Normal Bias: project brief and constraints
 
+## Release 0.1.4 published; deployment deferred — 2026-12-04
+
+The album-grouping change is published as `teggr/normal-bias:0.1.4` and `latest` for Linux/amd64, registry digest `sha256:49f54d1d2fbcf14c23dd05832cae93786e90fe9f3e450eda684ce3d45835b9f7`. Git tag `v0.1.4` points to source commit `d175d86cc884df7d3a7db5d17b1cf1dd805c2b8a`; the release branch also contains follow-up commit `e2af485` for SSH host-key configuration. The API groups complete albums by title across performers; no schema migration or metadata rewrite is required.
+
+Root Maven verification, the Codename One web build, the synthetic compilation-album browser regression, and disposable container and two-instance overlap checks passed. **The 0.1.4 image has not been deployed.** Robin asked to leave it published and handle deployment himself. The current worktree has his uncommitted `config/deploy.yml` override with strict SSH host-key checking disabled; it is intentionally preserved and is not part of the pushed branch. A successful connectivity test with checking disabled does not verify the server identity. See [deployment](deployment.md) and [verification](verification.md) for exact evidence and limitations.
+
 ## Physical iPhone trial accepted — 2026-12-04
 
 - [x] **iPhone trial complete.** Robin accepted closing the trial after installation, Tailscale service playback, background/locked audio and Siri recovery. The remaining individual checks and CarPlay blocker are recorded below.
@@ -18,6 +24,10 @@ Robin authorised extending the installed-iPhone trial to background audio and in
 Robin clarified that **CarPlay is blocked by his Apple Store application**. Record this as the user-reported current external blocker; no Apple application/entitlement state was inspected or changed, and CarPlay was not tested. Earlier CarPlay feasibility wording is historical and does not supersede this clarification.
 
 See the [follow-up verification](verification.md#background-playback-and-interruption-follow-up--2026-12-04) for separate check results and limits.
+
+## SSH host-key configuration and release handoff — 2026-12-04
+
+The published release branch enables strict SSH host-key checking and requires a separately verified `KNOWN_HOSTS_PATH`. Its first deployment attempt stopped before server changes because the negotiated ECDSA host key was not trusted. Robin then disabled strict checking only in the current local worktree and asked to leave deployment to him. No deployment was performed. Do not treat the later SSH connectivity test under that local override as host identity verification; verify the host fingerprint independently before any deployment, and do not overwrite or commit Robin's local configuration change without direction.
 
 ## Release 0.1.3 and deployment - 2026-12-02
 
@@ -123,7 +133,7 @@ Robin requested adapting the release and shared-proxy deployment setup from Arti
 
 This is preparation only: no image publication, deployment, DNS change or shared-proxy restart was performed. Host `/data` availability and isolation, firewall/tailnet access, DNS, registry image and host acceptance remain unverified. TLS terminates at the shared proxy while application HTTP mode retains non-Secure browser cookies and loopback uploader compatibility; a trusted-proxy/secure-cookie design and backup/restore rehearsal remain deployment-readiness gates. See [deployment](deployment.md) and [verification](verification.md).
 
-Before the first image release, Robin chose to retain the revised deployment configuration with strict SSH host-key checking disabled. For 0.1.4, strict checking was enabled and `KNOWN_HOSTS_PATH` is now required in the local secrets file. The deploy4j connectivity check refused the host's untrusted ECDSA key; no registry login or deployment changed the server. Independently verify and add that key before deployment. The explicit deploy4j readiness, retry and Docker stop-timeout settings remain unconfigured deployment-readiness gaps, not evidence that remote overlap/draining is safe. The removed secrets example is not restored.
+Before the first image release, Robin chose to retain the revised deployment configuration with strict SSH host-key checking disabled. The 0.1.4 release branch enabled strict checking and requires `KNOWN_HOSTS_PATH`. Its deployment attempt stopped safely because the negotiated ECDSA key was not trusted; the server was not changed. The 0.1.4 image was published. Robin then disabled strict checking in his current uncommitted local configuration and chose to perform deployment himself. A subsequent connectivity test with checking disabled established SSH access only, not host identity. Preserve the local override; independently verify the host fingerprint before deployment. Explicit deploy4j readiness, retry and Docker stop-timeout settings remain unconfigured readiness gaps, not evidence that remote overlap/draining is safe. The removed secrets example is not restored.
 
 ## SQLite deployment review publication — 2026-12-01
 
