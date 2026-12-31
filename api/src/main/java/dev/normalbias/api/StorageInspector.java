@@ -17,7 +17,20 @@ public class StorageInspector {
     private final Path root;
     private final Path music;
 
+    private final RemoteCatalogue remote;
+
     public StorageInspector(JdbcTemplate db, TrackStore store, StorageDirectory directory) {
+        this(db, store, directory, (RemoteCatalogue) null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public StorageInspector(JdbcTemplate db, TrackStore store, StorageDirectory directory,
+                            org.springframework.beans.factory.ObjectProvider<RemoteCatalogue> remote) {
+        this(db, store, directory, remote.getIfAvailable());
+    }
+
+    private StorageInspector(JdbcTemplate db, TrackStore store, StorageDirectory directory, RemoteCatalogue remote) {
+        this.remote = remote;
         this.db = db;
         this.store = store;
         root = directory.root();
@@ -27,6 +40,7 @@ public class StorageInspector {
     Path root() { return root; }
 
     void inspect(boolean full, Observer observer) throws IOException {
+        if (remote != null) { remote.reconcile(full, observer); return; }
         var tracks = store.inspectionSnapshot();
         observer.snapshot(tracks.size());
         for (Track track : tracks) {

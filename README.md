@@ -109,6 +109,8 @@ Start with the [local API/CLI guide](docs/local-poc.md) and [web client guide](d
 - [Container packaging and deploy4j deployment preparation](docs/deployment.md)
 - [Album artwork](docs/album-artwork.md)
 - [Storage migrations, recovery and online inspection](docs/storage-reliability.md)
+- [Backblaze B2 remote-media proof (opt-in, non-production)](docs/remote-media-poc.md)
+- [Local-to-B2 migration tool (dry run, verified, non-destructive)](docs/remote-migration.md)
 - [Local iPhone trial](docs/local-device-trial.md)
 - [CarPlay prototype and signing gate](docs/carplay-poc.md)
 - [Verification history and platform limitations](docs/verification.md)
