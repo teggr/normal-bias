@@ -16,13 +16,13 @@
     <!-- The kotlin profile's org.jetbrains:annotations; the compose profile
              raises it to the version the Compose runtime asks for. -->
     <kotlin.annotations.version>13.0</kotlin.annotations.version>
-    <java.version>1.8</java.version>
+    <java.version>17</java.version>
     <java-tests.version>11</java-tests.version>
     <rhino.version>1.7.11</rhino.version>
     <maven-compiler-plugin.version>3.8.0</maven-compiler-plugin.version>
-    <maven.compiler.source>1.8</maven.compiler.source>
-    <maven.compiler.target>1.8</maven.compiler.target>
-    <kotlin.compiler.jvmTarget>1.8</kotlin.compiler.jvmTarget>
+    <maven.compiler.source>17</maven.compiler.source>
+    <maven.compiler.target>17</maven.compiler.target>
+    <kotlin.compiler.jvmTarget>17</kotlin.compiler.jvmTarget>
     <cn1app.name>client</cn1app.name>
   </properties>
   <dependencyManagement>

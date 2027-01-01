@@ -2441,3 +2441,27 @@ Added `RemoteMigration` and [remote-migration.md](remote-migration.md). Environm
 ### Real B2 staging and restore rehearsal — 2026-12-31
 
 Host xps-homelab, JDK 25 (default; unchanged), jar `api/target/normal-bias-api-0.1.4.jar` built before this check, no product code changed. Synthetic MP3s only, temporary data under `/tmp/nb-b2-rehearsal`, owner-supplied test bucket `robintegg-test-bucket` (`eu-central-003`), prefixes `staging-rehearsal-20261231/` and `staging-restore-20261231/`; credentials existed only in a separate terminal and were checked with boolean tests. Results: dry run, execute (3 `UPLOADED`, `READY`) and repeat (3 `ALREADY_PRESENT`) passed for both prefixes; independent curl SigV4 list/`HEAD`/`GET` confirmed size and SHA-256; b2-mode playback (full, five 206 ranges, 416, `HEAD`), unauthorized cases (401/403), embedded PNG artwork (200, 404 for untagged tracks) and a full inspection (no findings) passed against both prefixes, the restore run with local audio removed. Not run: deletion (deliberately), versioning/lifecycle/`ListObjectVersions`, multipart, key-permission probing, load/cost measurement, deployed-host or device playback. Details and the reproducible procedure are in [remote-migration.md](remote-migration.md#real-b2-staging-rehearsal-2026-12-31). Staged objects remain in the bucket.
+
+### Server Java 25 upgrade — 2027-01-01
+
+Scope: root reactor (`api`, `cli`), `Dockerfile`, `scripts/prepare-container.sh` and directly related docs. The Codename One client keeps Java 17 sources and its JDK 21 build; its migration is separate.
+
+- `mvn clean verify` on Temurin 25.0.5.1, Maven 3.9.12, Spring Boot 3.5.16: PASS (104 API tests plus CLI tests; `java.version=25`).
+- Container: `eclipse-temurin:25-jre-noble` image built from the staged API/uploader jars and reported Java 25; removed afterwards. - `scripts/prepare-container.sh` end to end with Java 25 (default) and `CLIENT_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`: PASS, exit 0 (42 CLI tests (1 skipped), 104 API tests and 49 client tests; staged `target/container`; the image built from it reports Java 25). The first run exposed a missing `unzip`, a documented prerequisite, installed locally.
+- Error behaviour: unset `CLIENT_JAVA_HOME`, a Java 25 or nonexistent `CLIENT_JAVA_HOME`, and selecting Java 21 for the server each exit 1 with a clear message. The client JDK check now runs before the server build, because originally it failed only after the roughly five-minute build.
+- Not run: deployment, release, retained-service restart.
+
+## Client Java 17 alignment — 2027-01-01
+
+Environment: Linux, OpenJDK 21 (`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`; the default shell JDK 25 was not used), Maven 3.9.12, Codename One 7.0.282 unchanged. Baseline: `client/common` already compiled at Java 17 (class-file major 61) and `codename1.arg.java.version=17` was set. The stale Java 8 values were the parent `client/pom.xml` `java.version`, `maven.compiler.source/target` and `kotlin.compiler.jvmTarget`; current upstream generator output has the same split (parent 1.8, common 17). Those four properties are now 17. No sources, dependencies or server/container files changed.
+
+- `./client/build-web.sh`: **PASS**, 49 client unit tests, 0 failures/errors/skips; web bundle produced in `client/target/web`. Log `/tmp/j17-web.log`. Codename One itself compiles its generated native-interface glue with `-source 8 -target 8` (obsolete-option warning); this is not project-configurable.
+- **Not run:** iOS/Android/CarPlay builds (need macOS/Xcode or cloud credentials; out of scope), desktop simulator, browser smoke/audio suite. Their compiled Java level was already 17 before this change, so this PR does not alter their output.
+
+### Server Java 25 re-check after client PR #43 merge — 2027-01-01
+
+Merged `origin/main` (including the Java 17 client alignment) into `java25-server`; README and verification conflicts resolved by keeping both sides. `CLIENT_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./scripts/prepare-container.sh` with Java 25 as default: PASS, 42 CLI (1 skipped), 104 API and 49 client tests. The client check accepts only JDK 21, the version verified; JDK 17 was not tried.
+
+### B2 remote-media PR #41 conflict resolution against Java 25/Java 17 main — 2027-01-01
+
+Merged `origin/main` (Java 25 server, Java 17 client alignment) into `b2-remote-media-rollout`; the only conflict was this file, resolved by keeping both sides. `mvn -q clean verify` from the repository root on Temurin 25.0.5.1: PASS, 205 tests, 0 failures/errors, 1 skipped (pre-existing), including the B2 remote-media suites against the in-process fake S3. Not run: client build (no client files changed by the B2 branch), real B2, deployment, UI (no visible change).
