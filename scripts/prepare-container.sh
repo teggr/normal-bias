@@ -10,14 +10,18 @@ if ! mvn -version | grep -Eq 'Java version: 25[.,]'; then
     printf 'Maven must also use Java 25; check JAVA_HOME.\n' >&2
     exit 1
 fi
-export MAVEN_OPTS="${MAVEN_OPTS:-} -Djava.awt.headless=true"
-mvn -B -ntp clean verify
 # The client keeps its separate Java 17 source/JDK 21 toolchain until its own migration.
 client_java_home=${CLIENT_JAVA_HOME:-}
 if [[ -z "$client_java_home" ]]; then
     printf 'Set CLIENT_JAVA_HOME to a JDK 21 for the Codename One client build.\n' >&2
     exit 1
 fi
+if ! "$client_java_home/bin/javac" -version 2>&1 | grep -Eq '^javac 21[.]'; then
+    printf 'CLIENT_JAVA_HOME must point to a JDK 21 (with javac): %s\n' "$client_java_home" >&2
+    exit 1
+fi
+export MAVEN_OPTS="${MAVEN_OPTS:-} -Djava.awt.headless=true"
+mvn -B -ntp clean verify
 JAVA_HOME="$client_java_home" PATH="$client_java_home/bin:$PATH" ./client/build-web.sh
 # Publish staging only after both builds pass; never copy data or private config.
 stage_dir="$repo_dir/target/container"
