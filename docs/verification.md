@@ -1,5 +1,15 @@
 # Verification record
 
+## Merge latest base into deployment configuration branch — 2027-01-01
+
+Fetched `origin` and merged the 15 commits from `origin/main` into `teggr-deploy-config`. Resolved documentation conflicts by preserving the prepared deployment target and storage path while retaining the base branch's 0.1.4 release history and strict SSH host-key verification requirements. No deployment or live-host changes were made.
+
+On Windows 11 with Temurin Java 25.0.1 and Maven 3.9.16, focused backend tests passed: `mvn -B -ntp -pl api '-Dtest=RemoteCatalogueTest,RemoteMigrationTest,S3RemoteMediaTest' test` (50 tests, no failures or errors). `git diff --cached --check` passed for the merge.
+
+Full `mvn -B -ntp clean verify` did not pass on this Windows host: `UploadCliTest.cancelsAnInFlightUploadAndStartsNoFurtherFiles` failed during JUnit cleanup because `large.mp3` remained open, and the API module was skipped. A separate `mvn -B -ntp -pl api clean verify` compiled the API but could not pass the Windows-specific suite: POSIX permission attributes are unsupported, symlink creation lacked privilege, and inspection snapshot moves returned access denied. A Linux build/test run was not available in this environment. The focused remote-catalogue, migration and S3 suites passed; the full suite remains unverified on a supported Linux environment.
+
+Robin confirmed on 2027-01-01 that the deployment hostname should remain `music.rebelcraft.dev`; the prepared Traefik router and deployment documentation were updated from `play.rebelcraft.dev`. No DNS or deployment action was performed.
+
 ## Release 0.1.4 publication; deployment deferred — 2026-12-04
 
 Robin authorised publication of the album-grouping release, then asked to leave it published and perform deployment himself. The published source is tag `v0.1.4` at `d175d86cc884df7d3a7db5d17b1cf1dd805c2b8a`; follow-up branch commit `e2af485` updates SSH host-key configuration. Registry tags `teggr/normal-bias:0.1.4` and `latest` identify the same Linux/amd64 image digest, `sha256:49f54d1d2fbcf14c23dd05832cae93786e90fe9f3e450eda684ce3d45835b9f7`. The local image config ID was `sha256:73d28446144e9c95528990b9af1b82116011447c2bca7913f124863a2344d223`.
