@@ -2408,3 +2408,10 @@ Robin requested committing/pushing the fix and opening a PR for server-first rel
 
 
 Published implementation commit `f30ca29` on `codex/compilation-album-grouping` in [PR #36](https://github.com/teggr/normal-bias/pull/36), targeting `main` at `e6ff418`. A documentation-only follow-up records the publication. No merge, release, deployment or iPhone installation was performed.
+
+## Client Java 17 alignment — 2027-01-01
+
+Environment: Linux, OpenJDK 21 (`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`; the default shell JDK 25 was not used), Maven 3.9.12, Codename One 7.0.282 unchanged. Baseline: `client/common` already compiled at Java 17 (class-file major 61) and `codename1.arg.java.version=17` was set. The stale Java 8 values were the parent `client/pom.xml` `java.version`, `maven.compiler.source/target` and `kotlin.compiler.jvmTarget`; current upstream generator output has the same split (parent 1.8, common 17). Those four properties are now 17. No sources, dependencies or server/container files changed.
+
+- `./client/build-web.sh`: **PASS**, 49 client unit tests, 0 failures/errors/skips; web bundle produced in `client/target/web`. Log `/tmp/j17-web.log`. Codename One itself compiles its generated native-interface glue with `-source 8 -target 8` (obsolete-option warning); this is not project-configurable.
+- **Not run:** iOS/Android/CarPlay builds (need macOS/Xcode or cloud credentials; out of scope), desktop simulator, browser smoke/audio suite. Their compiled Java level was already 17 before this change, so this PR does not alter their output.
