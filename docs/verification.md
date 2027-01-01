@@ -2425,3 +2425,7 @@ Environment: Linux, OpenJDK 21 (`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`; 
 
 - `./client/build-web.sh`: **PASS**, 49 client unit tests, 0 failures/errors/skips; web bundle produced in `client/target/web`. Log `/tmp/j17-web.log`. Codename One itself compiles its generated native-interface glue with `-source 8 -target 8` (obsolete-option warning); this is not project-configurable.
 - **Not run:** iOS/Android/CarPlay builds (need macOS/Xcode or cloud credentials; out of scope), desktop simulator, browser smoke/audio suite. Their compiled Java level was already 17 before this change, so this PR does not alter their output.
+
+### Server Java 25 re-check after client PR #43 merge — 2027-01-01
+
+Merged `origin/main` (including the Java 17 client alignment) into `java25-server`; README and verification conflicts resolved by keeping both sides. `CLIENT_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./scripts/prepare-container.sh` with Java 25 as default: PASS, 42 CLI (1 skipped), 104 API and 49 client tests. The client check accepts only JDK 21, the version verified; JDK 17 was not tried.
