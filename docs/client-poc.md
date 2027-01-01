@@ -1,6 +1,6 @@
 # Web listening-client PoC
 
-The Codename One client lives in `client/`, with a separate Maven reactor and Java 17 source compiled using a Java 21 JDK. The API and uploader remain Java 21. Building the API does not build the client. Codename One 7.0.282 is pinned in the client POM.
+The Codename One client lives in `client/`, with a separate Maven reactor and Java 17 source compiled using a Java 21 JDK. The API and uploader use Java 25. Building the API does not build the client. Codename One 7.0.282 is pinned in the client POM.
 
 The shared Java web/iPhone client supports server-discovered login, remembered sessions, logout and scoped playback URL renewal. Serve the generated web assets from the same API origin (HTTP by default for initial Tailscale hosting; HTTPS remains configurable) to use authentication; see the client flow in [authentication](authentication.md#listening-clients). The commands below deliberately use loopback-only demo mode for synthetic fixtures. See [authentication](authentication.md); do not expose demo mode; use required authentication for Tailscale HTTP hosting.
 

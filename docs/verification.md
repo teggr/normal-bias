@@ -2408,3 +2408,12 @@ Robin requested committing/pushing the fix and opening a PR for server-first rel
 
 
 Published implementation commit `f30ca29` on `codex/compilation-album-grouping` in [PR #36](https://github.com/teggr/normal-bias/pull/36), targeting `main` at `e6ff418`. A documentation-only follow-up records the publication. No merge, release, deployment or iPhone installation was performed.
+
+
+### Server Java 25 upgrade — 2027-01-01
+
+Scope: root reactor (`api`, `cli`), `Dockerfile`, `scripts/prepare-container.sh` and directly related docs. The Codename One client keeps Java 17 sources and its JDK 21 build; its migration is separate.
+
+- `mvn clean verify` on Temurin 25.0.5.1, Maven 3.9.12, Spring Boot 3.5.16: PASS (104 API tests plus CLI tests; `java.version=25`).
+- Container: `eclipse-temurin:25-jre-noble` image built from the staged API/uploader jars and reported Java 25; removed afterwards. The full `scripts/prepare-container.sh` (including the JDK 21 client build) was not run.
+- Not run: deployment, release, retained-service restart, client build/tests.

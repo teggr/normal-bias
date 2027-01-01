@@ -42,7 +42,7 @@ Currently MP3-only, with a session-local queue capped at 200 tracks. Persistent 
 
 ## Try it locally
 
-You need **Java 21 JDK**, **Maven 3.6.3+**, **Bash**, **Python 3**, **unzip**, **curl**, and **FFmpeg/FFprobe**, plus internet access for the first build. Check that both `java -version` and `mvn -version` report Java 21.
+You need **Java 25 JDK** (the client build additionally needs a **JDK 21**), **Maven 3.6.3+**, **Bash**, **Python 3**, **unzip**, **curl**, and **FFmpeg/FFprobe**, plus internet access for the first build. Check that both `java -version` and `mvn -version` report Java 25 for the server.
 
 Clone this repository, enter its directory, then run:
 
@@ -88,14 +88,14 @@ The project has three main pieces:
 | Uploader | `cli/` | Java command-line directory import through the API. |
 | Listening client | `client/` | Shared Java/Codename One UI, translated locally for the browser. |
 
-With Java 21 selected, run from the repository root:
+With Java 25 selected, run from the repository root; run the client build with a JDK 21 selected:
 
 ```sh
 mvn clean verify          # API and uploader, including tests
 ./client/build-web.sh     # Separate client reactor, tests and browser bundle
 ```
 
-Client common sources target Java 17; the builds use JDK 21 and pinned Codename One 7.0.282. The root Maven reactor does not build the client. Browser playback uses a documented narrow JavaScript audio bridge; UI, API access and queue policy remain Java.
+Client common sources target Java 17; the client build uses JDK 21 and pinned Codename One 7.0.282. The root Maven reactor does not build the client. Browser playback uses a documented narrow JavaScript audio bridge; UI, API access and queue policy remain Java.
 
 Start with the [local API/CLI guide](docs/local-poc.md) and [web client guide](docs/client-poc.md). For a desktop simulator with a disposable library, use `./client/demo-simulator.sh` and the [simulator guide](docs/simulator-poc.md).
 

@@ -2,17 +2,23 @@
 set -euo pipefail
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
-if ! java -version 2>&1 | head -n 1 | grep -Eq 'version "21[.]'; then
-    printf 'Select Java 21 for JAVA_HOME and PATH before building.\n' >&2
+if ! java -version 2>&1 | head -n 1 | grep -Eq 'version "25[.]'; then
+    printf 'Select Java 25 for JAVA_HOME and PATH before building the server.\n' >&2
     exit 1
 fi
-if ! mvn -version | grep -Eq 'Java version: 21[.,]'; then
-    printf 'Maven must also use Java 21; check JAVA_HOME.\n' >&2
+if ! mvn -version | grep -Eq 'Java version: 25[.,]'; then
+    printf 'Maven must also use Java 25; check JAVA_HOME.\n' >&2
     exit 1
 fi
 export MAVEN_OPTS="${MAVEN_OPTS:-} -Djava.awt.headless=true"
 mvn -B -ntp clean verify
-./client/build-web.sh
+# The client keeps its separate Java 17 source/JDK 21 toolchain until its own migration.
+client_java_home=${CLIENT_JAVA_HOME:-}
+if [[ -z "$client_java_home" ]]; then
+    printf 'Set CLIENT_JAVA_HOME to a JDK 21 for the Codename One client build.\n' >&2
+    exit 1
+fi
+JAVA_HOME="$client_java_home" PATH="$client_java_home/bin:$PATH" ./client/build-web.sh
 # Publish staging only after both builds pass; never copy data or private config.
 stage_dir="$repo_dir/target/container"
 rm -rf -- "$stage_dir"
