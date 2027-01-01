@@ -2418,3 +2418,10 @@ Scope: root reactor (`api`, `cli`), `Dockerfile`, `scripts/prepare-container.sh`
 - Container: `eclipse-temurin:25-jre-noble` image built from the staged API/uploader jars and reported Java 25; removed afterwards. - `scripts/prepare-container.sh` end to end with Java 25 (default) and `CLIENT_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`: PASS, exit 0 (42 CLI tests (1 skipped), 104 API tests and 49 client tests; staged `target/container`; the image built from it reports Java 25). The first run exposed a missing `unzip`, a documented prerequisite, installed locally.
 - Error behaviour: unset `CLIENT_JAVA_HOME`, a Java 25 or nonexistent `CLIENT_JAVA_HOME`, and selecting Java 21 for the server each exit 1 with a clear message. The client JDK check now runs before the server build, because originally it failed only after the roughly five-minute build.
 - Not run: deployment, release, retained-service restart.
+
+## Client Java 17 alignment — 2027-01-01
+
+Environment: Linux, OpenJDK 21 (`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`; the default shell JDK 25 was not used), Maven 3.9.12, Codename One 7.0.282 unchanged. Baseline: `client/common` already compiled at Java 17 (class-file major 61) and `codename1.arg.java.version=17` was set. The stale Java 8 values were the parent `client/pom.xml` `java.version`, `maven.compiler.source/target` and `kotlin.compiler.jvmTarget`; current upstream generator output has the same split (parent 1.8, common 17). Those four properties are now 17. No sources, dependencies or server/container files changed.
+
+- `./client/build-web.sh`: **PASS**, 49 client unit tests, 0 failures/errors/skips; web bundle produced in `client/target/web`. Log `/tmp/j17-web.log`. Codename One itself compiles its generated native-interface glue with `-source 8 -target 8` (obsolete-option warning); this is not project-configurable.
+- **Not run:** iOS/Android/CarPlay builds (need macOS/Xcode or cloud credentials; out of scope), desktop simulator, browser smoke/audio suite. Their compiled Java level was already 17 before this change, so this PR does not alter their output.
