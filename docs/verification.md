@@ -1,5 +1,9 @@
 # Verification record
 
+## Pull request dependency review — 2027-01-01
+
+Added `.github/workflows/dependency-review.yml`, which runs `actions/dependency-review-action` (pinned to the v5.0.1 commit) on pull requests with read-only `contents` permission. Eligibility: the repository is public and its dependency graph is available (the SBOM API lists 52 packages); no workflows existed previously. The action compares dependency changes in each PR and fails on known vulnerabilities at its default severity; it does not scan existing dependencies, and it does not run on pushes. The YAML parses; first real execution is on the PR that adds it. No application code, build or deployment changed.
+
 ## Release 0.1.4 publication; deployment deferred — 2026-12-04
 
 Robin authorised publication of the album-grouping release, then asked to leave it published and perform deployment himself. The published source is tag `v0.1.4` at `d175d86cc884df7d3a7db5d17b1cf1dd805c2b8a`; follow-up branch commit `e2af485` updates SSH host-key configuration. Registry tags `teggr/normal-bias:0.1.4` and `latest` identify the same Linux/amd64 image digest, `sha256:49f54d1d2fbcf14c23dd05832cae93786e90fe9f3e450eda684ce3d45835b9f7`. The local image config ID was `sha256:73d28446144e9c95528990b9af1b82116011447c2bca7913f124863a2344d223`.
