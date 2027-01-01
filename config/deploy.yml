@@ -10,7 +10,7 @@ servers:
     hosts:
       - 167.233.69.173
     labels:
-      traefik.http.routers.normal-bias-web.rule: "Host(`play.rebelcraft.dev`)"
+      traefik.http.routers.normal-bias-web.rule: "Host(`music.rebelcraft.dev`)"
       traefik.http.routers.normal-bias-web.entrypoints: "websecure"
       traefik.http.routers.normal-bias-web.tls: "true"
       traefik.http.routers.normal-bias-web.tls.certresolver: "letsencrypt"
