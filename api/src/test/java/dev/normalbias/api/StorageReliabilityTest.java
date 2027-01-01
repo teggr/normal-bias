@@ -55,7 +55,7 @@ class StorageReliabilityTest {
     @Test void freshMigrationsRepeatAndChecksumDriftIsRejected() throws Exception {
         try (var fixture = new Fixture(root, true)) {
             SchemaMigrations.migrate(fixture.flyway());
-            assertEquals(1, fixture.db.queryForObject("SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"success\" = TRUE AND \"version\" IS NOT NULL", Integer.class));
+            assertEquals(4, fixture.db.queryForObject("SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"success\" = TRUE AND \"version\" IS NOT NULL", Integer.class));
             fixture.db.update("UPDATE \"flyway_schema_history\" SET \"checksum\" = 0 WHERE \"version\" = '1'");
             assertThrows(RuntimeException.class, () -> SchemaMigrations.migrate(fixture.flyway()));
         }

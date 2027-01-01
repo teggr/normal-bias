@@ -25,6 +25,7 @@ public class TrackStore {
     private final Map<String, java.nio.channels.FileChannel> uploadLocks = new java.util.concurrent.ConcurrentHashMap<>();
     private final Set<String> activeUploads = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final long maxBytes;
+    private final RemoteCatalogue remote;
     static final RowMapper<Track> ROW = (r, n) -> new Track(r.getString("id"),
             r.getString("filename"), r.getString("title"), r.getString("artist"), r.getString("album"),
             r.getLong("duration_ms"), r.getLong("size_bytes"), databaseTime(r, "created_at"), r.getString("artwork_revision"));
@@ -40,8 +41,19 @@ public class TrackStore {
     Path root() { return staging.getParent().getParent(); }
     LibraryLock coordinate() { return operations.coordinate(); }
 
+    public TrackStore(JdbcTemplate db, StorageOperations operations, long maxBytes) throws IOException {
+        this(db, operations, maxBytes, (RemoteCatalogue) null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public TrackStore(JdbcTemplate db, StorageOperations operations,
-                      @Value("${normalbias.max-upload-bytes}") long maxBytes) throws IOException {
+                      @Value("${normalbias.max-upload-bytes}") long maxBytes,
+                      org.springframework.beans.factory.ObjectProvider<RemoteCatalogue> remote) throws IOException {
+        this(db, operations, maxBytes, remote.getIfAvailable());
+    }
+
+    private TrackStore(JdbcTemplate db, StorageOperations operations, long maxBytes, RemoteCatalogue remote) throws IOException {
+        this.remote = remote;
         this.db = db;
         this.maxBytes = maxBytes;
         this.operations = operations;
@@ -104,6 +116,13 @@ public class TrackStore {
 
     // Share the upload commit operation lock so deleting cannot remove a newly re-uploaded file.
     public void delete(String id) throws IOException {
+        if (remote != null) {
+            // Remote deletion coordinates per track and never holds the library lock across network calls.
+            if (!id.matches("[a-f0-9]{64}")) throw error(HttpStatus.NOT_FOUND, "Track not found");
+            try { remote.delete(id); }
+            finally { try (var coordination = coordinate()) { changed(id); } }
+            return;
+        }
         try (var coordination = coordinate()) {
             Track track = get(id);
             try { operations.delete(track); }
@@ -118,10 +137,10 @@ public class TrackStore {
 
     public boolean uploadPresent(String sha256) throws IOException {
         if (!sha256.matches("[a-f0-9]{64}")) throw error(HttpStatus.BAD_REQUEST, "Expected a lowercase SHA-256");
-        try (var coordination = coordinate()) {
-            var existing = find(sha256);
-            return existing.isPresent() && StorageOperations.matches(path(existing.get()), existing.get());
-        }
+        Optional<Track> existing;
+        try (var coordination = coordinate()) { existing = find(sha256); }
+        if (existing.isEmpty()) return false;
+        return remote != null ? remote.exists(existing.get()) : StorageOperations.matches(path(existing.get()), existing.get());
     }
 
     private Optional<Track> find(String id) {
@@ -132,6 +151,54 @@ public class TrackStore {
     Audio openAudio(String id) throws IOException {
         try (var coordination = coordinate()) { Track track = get(id); return new Audio(track, new RandomAccessFile(path(track).toFile(), "r")); }
     }
+    boolean remoteMode() { return remote != null; }
+
+    /** Source of audio bytes that hides whether they come from the local file or remote object storage. */
+    interface AudioSource extends AutoCloseable {
+        Track track();
+        /** Fails if the stored audio is absent or does not match the catalogue size. */
+        void verify() throws IOException;
+        InputStream range(long start, long endInclusive) throws IOException;
+        @Override void close() throws IOException;
+    }
+
+    AudioSource openSource(String id) throws IOException {
+        if (remote != null) {
+            Track track = get(id);
+            return new AudioSource() {
+                public Track track() { return track; }
+                public void verify() throws IOException {
+                    var info = remote.media().head(id);
+                    if (info.isEmpty() || info.get().size() != track.sizeBytes()) throw new RemoteMedia.RemoteMediaException("Remote audio is missing or its size differs from the catalogue", 502);
+                }
+                public InputStream range(long start, long end) throws IOException { return remote.media().range(id, start, end, track.sizeBytes()); }
+                public void close() { }
+            };
+        }
+        Audio audio = openAudio(id);
+        return new AudioSource() {
+            public Track track() { return audio.track(); }
+            public void verify() throws IOException {
+                if (audio.file().length() != audio.track().sizeBytes()) throw new IOException("Stored size mismatch");
+            }
+            public InputStream range(long start, long end) throws IOException {
+                audio.file().seek(start);
+                long[] remaining = {end - start + 1};
+                return new InputStream() {
+                    public int read() throws IOException { byte[] one = new byte[1]; return read(one, 0, 1) < 0 ? -1 : one[0] & 0xff; }
+                    public int read(byte[] b, int off, int len) throws IOException {
+                        if (remaining[0] <= 0) return -1;
+                        int count = audio.file().read(b, off, (int) Math.min(len, remaining[0]));
+                        if (count < 0) throw new EOFException("Stored file truncated");
+                        remaining[0] -= count;
+                        return count;
+                    }
+                };
+            }
+            public void close() throws IOException { audio.close(); }
+        };
+    }
+
     public Path path(Track track) { return music.resolve(track.id() + ".mp3"); }
 
     public UploadResult upload(InputStream input, String filename, long declaredSize) throws IOException {
@@ -191,7 +258,7 @@ public class TrackStore {
 
     private Path beginUpload() throws IOException {
         try (var coordination = coordinate()) {
-            Path file = Files.createTempFile(staging, "upload-", ".part");
+            Path file = Files.createTempFile(remote != null ? remote.staging() : staging, "upload-", ".part");
             java.nio.channels.FileChannel channel;
             try { channel = StorageOperations.beginUploadLease(file); }
             catch (IOException | RuntimeException failure) { Files.deleteIfExists(file); throw failure; }
@@ -214,6 +281,7 @@ public class TrackStore {
 
     // Serialize the file/row commit and duplicate check within the shared library.
     private UploadResult commit(Path temp, Track track) throws IOException {
+        if (remote != null) return commitRemote(temp, track);
         try (var coordination = coordinate()) {
             try {
                 Optional<Track> existing = find(track.id());
@@ -226,6 +294,12 @@ public class TrackStore {
                 return new UploadResult(track, true);
             } finally { changed(track.id()); }
         }
+    }
+
+    // Remote transfers run outside the library lock so playback and browsing are not blocked by slow uploads.
+    private UploadResult commitRemote(Path temp, Track track) throws IOException {
+        try { return remote.upload(track, temp); }
+        finally { try (var coordination = coordinate()) { changed(track.id()); } }
     }
 
     private static String text(String s) {
