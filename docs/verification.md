@@ -2409,9 +2409,23 @@ Robin requested committing/pushing the fix and opening a PR for server-first rel
 
 Published implementation commit `f30ca29` on `codex/compilation-album-grouping` in [PR #36](https://github.com/teggr/normal-bias/pull/36), targeting `main` at `e6ff418`. A documentation-only follow-up records the publication. No merge, release, deployment or iPhone installation was performed.
 
+
+### Server Java 25 upgrade — 2027-01-01
+
+Scope: root reactor (`api`, `cli`), `Dockerfile`, `scripts/prepare-container.sh` and directly related docs. The Codename One client keeps Java 17 sources and its JDK 21 build; its migration is separate.
+
+- `mvn clean verify` on Temurin 25.0.5.1, Maven 3.9.12, Spring Boot 3.5.16: PASS (104 API tests plus CLI tests; `java.version=25`).
+- Container: `eclipse-temurin:25-jre-noble` image built from the staged API/uploader jars and reported Java 25; removed afterwards. - `scripts/prepare-container.sh` end to end with Java 25 (default) and `CLIENT_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`: PASS, exit 0 (42 CLI tests (1 skipped), 104 API tests and 49 client tests; staged `target/container`; the image built from it reports Java 25). The first run exposed a missing `unzip`, a documented prerequisite, installed locally.
+- Error behaviour: unset `CLIENT_JAVA_HOME`, a Java 25 or nonexistent `CLIENT_JAVA_HOME`, and selecting Java 21 for the server each exit 1 with a clear message. The client JDK check now runs before the server build, because originally it failed only after the roughly five-minute build.
+- Not run: deployment, release, retained-service restart.
+
 ## Client Java 17 alignment — 2027-01-01
 
 Environment: Linux, OpenJDK 21 (`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`; the default shell JDK 25 was not used), Maven 3.9.12, Codename One 7.0.282 unchanged. Baseline: `client/common` already compiled at Java 17 (class-file major 61) and `codename1.arg.java.version=17` was set. The stale Java 8 values were the parent `client/pom.xml` `java.version`, `maven.compiler.source/target` and `kotlin.compiler.jvmTarget`; current upstream generator output has the same split (parent 1.8, common 17). Those four properties are now 17. No sources, dependencies or server/container files changed.
 
 - `./client/build-web.sh`: **PASS**, 49 client unit tests, 0 failures/errors/skips; web bundle produced in `client/target/web`. Log `/tmp/j17-web.log`. Codename One itself compiles its generated native-interface glue with `-source 8 -target 8` (obsolete-option warning); this is not project-configurable.
 - **Not run:** iOS/Android/CarPlay builds (need macOS/Xcode or cloud credentials; out of scope), desktop simulator, browser smoke/audio suite. Their compiled Java level was already 17 before this change, so this PR does not alter their output.
+
+### Server Java 25 re-check after client PR #43 merge — 2027-01-01
+
+Merged `origin/main` (including the Java 17 client alignment) into `java25-server`; README and verification conflicts resolved by keeping both sides. `CLIENT_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./scripts/prepare-container.sh` with Java 25 as default: PASS, 42 CLI (1 skipped), 104 API and 49 client tests. The client check accepts only JDK 21, the version verified; JDK 17 was not tried.

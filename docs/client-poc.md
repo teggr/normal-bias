@@ -1,6 +1,6 @@
 # Web listening-client PoC
 
-The Codename One client lives in `client/`, with a separate Maven reactor and Java 17 source compiled using a Java 21 JDK. The API and uploader remain Java 21. Building the API does not build the client. Codename One 7.0.282 is pinned in the client POM.
+The Codename One client lives in `client/`, with a separate Maven reactor and Java 17 source compiled using a Java 21 JDK. The API and uploader use Java 25. Building the API does not build the client. Codename One 7.0.282 is pinned in the client POM.
 
 ### Java language level
 

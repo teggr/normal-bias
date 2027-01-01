@@ -6,7 +6,7 @@ For the prepared combined API/web container, deploy4j configuration and SQLite o
 
 The API requires authentication by default; HTTP is the initial Tailscale transport, with HTTPS enforcement configurable; see [authentication](authentication.md). The commands and unauthenticated curl examples below explicitly use **loopback demo mode** for the current client. Required mode instead uses credentials, advertised action links and scoped audio URLs.
 
-Requires a **Java 21 JDK** (including the compiler) and Maven 3.6.3+. Application and test code are Java; XML/properties/SQL configure the build and database. The optional [web listening client](client-poc.md) is built separately and can be served by this API.
+Requires a **Java 25 JDK** for the server and uploader (the optional client still uses JDK 21) (including the compiler) and Maven 3.6.3+. Application and test code are Java; XML/properties/SQL configure the build and database. The optional [web listening client](client-poc.md) is built separately and can be served by this API.
 
 ```sh
 mvn clean verify
