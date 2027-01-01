@@ -36,6 +36,7 @@ class ApiIntegrationTest {
     @LocalServerPort int port;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate db;
+    @Autowired(required = false) RemoteCatalogue remoteCatalogue;
     @TempDir Path directory;
     HttpClient client;
     byte[] tone;
@@ -44,6 +45,10 @@ class ApiIntegrationTest {
         client = HttpClient.newHttpClient();
         try (var in = getClass().getResourceAsStream("/tone.mp3")) { tone = in.readAllBytes(); }
         db.update("DELETE FROM tracks");
+    }
+    @Test void defaultModeStaysLocalAndCreatesNoRemoteStorageState() {
+        assertNull(remoteCatalogue);
+        assertFalse(Files.exists(DATA.resolve("music/remote")));
     }
     @Test void alphabeticalBrowseAndIndexesShareFilteredOrderingAndLiveKeys() throws Exception {
         String[] names = {"Zulu", "Éclair", "Alpha", "alpha", "The Apples", "42 songs", "東京", "Mellow"};

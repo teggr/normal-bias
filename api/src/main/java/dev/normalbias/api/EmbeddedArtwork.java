@@ -23,7 +23,12 @@ public class EmbeddedArtwork {
         byte[] result = null;
         try {
             byte[] embedded;
-            try (var coordination = store.coordinate()) { embedded = readImage(store.path(track)); }
+            if (store.remoteMode()) {
+                // Bounded ranged reads through the private storage adapter: only the ID3v2 block, never the audio.
+                try (var source = store.openSource(id)) { embedded = readImage(source); }
+            } else {
+                try (var coordination = store.coordinate()) { embedded = readImage(store.path(track)); }
+            }
             if (embedded != null && embedded.length > 0 && embedded.length <= 8 * 1024 * 1024) {
                 result = normalize(embedded);
             }
@@ -56,6 +61,33 @@ public class EmbeddedArtwork {
             file.readFully(tag, 10, size);
             return ID3v2TagFactory.createTag(tag).getAlbumImage();
         }
+    }
+
+    private static byte[] readImage(TrackStore.AudioSource source) throws IOException,
+            com.mpatric.mp3agic.InvalidDataException, com.mpatric.mp3agic.UnsupportedTagException,
+            com.mpatric.mp3agic.NoSuchTagException {
+        long length = source.track().sizeBytes();
+        if (length < 10) return null;
+        source.verify();
+        byte[] header;
+        try (var in = source.range(0, 9)) { header = in.readNBytes(10); }
+        if (header.length < 10) throw new EOFException("Stored audio truncated");
+        int size = id3Size(header);
+        if (size < 0 || size > 16 * 1024 * 1024 || size + 10L > length) return null;
+        byte[] tag;
+        try (var in = source.range(0, size + 9L)) { tag = in.readNBytes(size + 10); }
+        if (tag.length != size + 10) throw new EOFException("Stored audio truncated");
+        return ID3v2TagFactory.createTag(tag).getAlbumImage();
+    }
+
+    private static int id3Size(byte[] header) {
+        if (header[0] != 'I' || header[1] != 'D' || header[2] != '3') return -1;
+        int size = 0;
+        for (int i = 6; i < 10; i++) {
+            if ((header[i] & 0x80) != 0) return -1;
+            size = (size << 7) | (header[i] & 0x7f);
+        }
+        return size;
     }
 
     static byte[] normalize(byte[] bytes) throws IOException {

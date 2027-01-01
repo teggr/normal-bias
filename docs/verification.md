@@ -1,5 +1,21 @@
 # Verification record
 
+## Merge latest base into deployment configuration branch — 2027-01-01
+
+Fetched `origin` and merged the 15 commits from `origin/main` into `teggr-deploy-config`. Resolved documentation conflicts by preserving the prepared `play.rebelcraft.dev` deployment target and storage path while retaining the base branch's 0.1.4 release history and strict SSH host-key verification requirements. No deployment or live-host changes were made.
+
+On Windows 11 with Temurin Java 25.0.1 and Maven 3.9.16, focused backend tests passed: `mvn -B -ntp -pl api '-Dtest=RemoteCatalogueTest,RemoteMigrationTest,S3RemoteMediaTest' test` (50 tests, no failures or errors). `git diff --cached --check` passed for the merge.
+
+Full `mvn -B -ntp clean verify` did not pass on this Windows host: `UploadCliTest.cancelsAnInFlightUploadAndStartsNoFurtherFiles` failed during JUnit cleanup because `large.mp3` remained open, and the API module was skipped. A separate `mvn -B -ntp -pl api clean verify` compiled the API but could not pass the Windows-specific suite: POSIX permission attributes are unsupported, symlink creation lacked privilege, and inspection snapshot moves returned access denied. A Linux build/test run was not available in this environment. The focused remote-catalogue, migration and S3 suites passed; the full suite remains unverified on a supported Linux environment.
+
+## Release 0.1.4 publication; deployment deferred — 2026-12-04
+
+Robin authorised publication of the album-grouping release, then asked to leave it published and perform deployment himself. The published source is tag `v0.1.4` at `d175d86cc884df7d3a7db5d17b1cf1dd805c2b8a`; follow-up branch commit `e2af485` updates SSH host-key configuration. Registry tags `teggr/normal-bias:0.1.4` and `latest` identify the same Linux/amd64 image digest, `sha256:49f54d1d2fbcf14c23dd05832cae93786e90fe9f3e450eda684ce3d45835b9f7`. The local image config ID was `sha256:73d28446144e9c95528990b9af1b82116011447c2bca7913f124863a2344d223`.
+
+**Build and checks passed:** root `mvn -B -ntp clean verify` (104 API tests passed; 42 CLI tests, 41 passed and one platform-specific ACL test skipped); `./client/build-web.sh` (49 client tests passed); `node client/tests/compilation-albums.cjs` (31 synthetic tracks grouped into one complete album, with navigation and paginated-queue behavior); `python scripts\check-container.py --image teggr/normal-bias:0.1.4`; `python scripts\check-overlap.py --image teggr/normal-bias:0.1.4`; and `git diff --check`. The release image was built for Linux/amd64 with version `0.1.4` and source revision `d175d86...` labels and pushed successfully. Synthetic container checks do not establish remote deployment behavior.
+
+**Deployment not performed.** An attempted `deploy4j deploy --version="0.1.4"` with strict host-key checking enabled stopped when the negotiated ECDSA host key was not trusted; the attempt did not change the server. Robin then disabled strict checking in his current uncommitted local `config/deploy.yml` and said he would deploy manually. A later `deploy4j test` succeeded with checking disabled, but this only established SSH connectivity, not host identity. The local override was preserved and not committed. No post-release live server inspection or readiness request was made; do not claim that 0.1.4 is deployed. The last documented deployed server is 0.1.3, but its live state was not rechecked. No new UI recording was made because this release task changed packaging/versioning rather than the already-implemented UI; the browser regression was run against synthetic data.
+
 ## Physical iPhone trial closeout — 2026-12-04
 
 **Result: basic installed-iPhone trial complete.** Robin explicitly reports that the app is installed on the physical iPhone, shared through Device Hub, connected across Tailscale to `music.rebelcraft.dev`, and playback works. This supersedes the earlier deferred trust/open/connect/play item. It is user acceptance of the running build, not a new build verification of current main. The review ran in the older local checkout `8b6948c`. The installed source revision/build identity was not established today. The previously reported signing expiry is 2026-12-09 at 11:28 UTC; provisioning was not re-inspected or extended.
@@ -2400,3 +2416,60 @@ Robin requested committing/pushing the fix and opening a PR for server-first rel
 
 
 Published implementation commit `f30ca29` on `codex/compilation-album-grouping` in [PR #36](https://github.com/teggr/normal-bias/pull/36), targeting `main` at `e6ff418`. A documentation-only follow-up records the publication. No merge, release, deployment or iPhone installation was performed.
+
+
+### B2 remote-media proof — local verification
+
+Environment: Linux, JDK 25 (Temurin), Maven 3.9.16 wrapper distribution, online Maven. Command: `mvn -q verify` from the repo root: PASS (exit 0, no surefire failures), including existing local suites (ApiIntegrationTest, AuthHttp, StorageReliability — migration count updated to 2, SqliteOverlap, Inspection*, UploadCli) and new S3RemoteMediaTest (6), RemoteCatalogueTest (11), RemoteMediaHttpTest (5). A temporary mutation removing post-upload verification failed 2 RemoteCatalogueTest cases and was reverted. Tests use an in-process fake S3 only. **Not run:** real Backblaze B2, MinIO/other real S3 (image unavailable; host runs production containers), JDK 21 (JDK 25 used), backup/restore, UI. No UI recording: no visible UI change; the work is server storage only. See [remote-media-poc.md](remote-media-poc.md).
+
+### B2 remote-media proof — review fixes
+
+Fixed review findings in the remote backend: logical-only B2 deletion now confirmed by a post-delete `HEAD` and documented; background recovery (not startup/constructor) plus client delete retry (no 404 once the row is gone); staging cleanup on early errors; per-id coordination instead of a library lock across network calls; idle timeout on remote body streams and error responses without leftover range headers; read-back byte verification before publish; failed-upload evidence quarantined (new Flyway V3, `remote_failed_uploads`). Added independent SigV4 vectors and a verifier in the fake, versioned-delete, concurrency, stall and failure tests; mutation checks (read-back, post-delete check, evidence kept, per-id exclusion, delete retry, staging cleanup) each failed the intended tests and were reverted. Commands and results are listed below; real B2/MinIO remain **not run**.
+
+Review-fix validation: `mvn -q verify` from the repo root (JDK 25 Temurin; no JDK 21 is installed on this host, only a JDK 17 that cannot build the Java 21 project): PASS, 187 tests, 0 failures/errors, 1 skipped (pre-existing UploadCli skip), including RemoteCatalogueTest 23, RemoteMediaHttpTest 7, S3RemoteMediaTest 10 and the unchanged local suites (StorageReliabilityTest migration count now 3). `git diff --check`: PASS. Not run: real Backblaze B2, MinIO/other real S3, JDK 21, backup/restore, UI (no visible UI change, so no recording).
+
+### B2 remote-media proof — follow-up review fixes
+
+Fixed: bounded, backed-off recovery of a repeatedly failing upload (V4 `attempts`/`next_attempt_ms`; gives up to `FAILED` with bytes kept; a verified object is not re-sent; one failing item cannot block others); deleting a published track whose repair upload is pending/`FAILED` now cancels the intent (evidence quarantined) instead of 409 forever; per-id exclusion now uses striped OS file locks in the data directory so a second process on the same host is excluded (proved with a separate JVM, `RemoteIdLockHolder`). Documented that recovery may publish an upload after the client saw a failure.
+
+Validation: `mvn -q verify` from the repo root (JDK 25 Temurin; no JDK 21 installed): PASS, 192 tests, 0 failures/errors, 1 skipped (pre-existing), RemoteCatalogueTest 28, RemoteMediaHttpTest 7, S3RemoteMediaTest 10; StorageReliabilityTest migration count now 4. Mutation checks each failed the intended tests and were reverted: no give-up, delete not cancelling the repair intent, lock not exclusive across processes (the broken backoff-filter mutation failed on SQL binding, so backoff is covered by the give-up/no-resend assertions only indirectly). Not run: real B2, MinIO, JDK 21, backup/restore, cross-host/NFS locking, real overlapping containers, UI (no visible change).
+
+### B2 remote-media proof — final review wording
+
+Corrected `remote-media-poc.md`: recovery is single-threaded, so a slow item can delay later items and the next pass (failing items are only skipped, not isolated from timeouts); pending uploads give up after 8 failures (about 2 hours at default backoff) and then need a new upload or manual action. Added two RemoteCatalogueTest cases (exponential backoff timing and skipping not-yet-due items; 1-hour cap). `mvn -q -pl api -am test -Dtest=RemoteCatalogueTest` on JDK 25: PASS, 30 tests, 0 failures. `git diff --check`: PASS. Not run: full verify, real B2/MinIO, JDK 21, backup/restore.
+
+### B2 local-to-remote migration tool — 2026-12-30
+
+Added `RemoteMigration` and [remote-migration.md](remote-migration.md). Environment: Linux, `mvn -o -pl api -am verify` from the repository root. Result: PASS, api module 162 tests, 0 failures/errors, including the new `RemoteMigrationTest` (10 tests against `FakeS3`: usage rules; dry run sends only HEAD and changes nothing; execute uploads, reads back and hashes, leaves source files and `catalogue.sqlite` byte-identical, writes the metadata manifest, and a second run re-sends nothing; resume after an injected PUT failure sends only the missing object; same-size corruption in transit and a pre-existing corrupted object are not reported verified and are not overwritten without `--replace-mismatched`; corrupt/missing local source is never uploaded; local pending operations block READY; a report inside the library is refused) and the unchanged local-mode and remote-catalogue suites. The built jar was also launched with `PropertiesLauncher -Dloader.main=dev.normalbias.api.RemoteMigration` (it reached the expected "No catalogue.sqlite" error on an empty directory). Not run: real B2, TLS, large files, concurrency against a live b2-mode service, MinIO, the cli module separately. No UI change, so no UI recording applies (command-line tool with no visible client effect). `mvn -q -pl api -am test -Dtest=RemoteCatalogueTest` on JDK 25: PASS, 30 tests, 0 failures. `git diff --check`: PASS. Not run: full verify, real B2/MinIO, JDK 21, backup/restore.
+
+### Remote-mode embedded artwork — 2026-12-30
+
+`EmbeddedArtwork` now reads the ID3v2 block in b2 mode with two bounded ranged reads via the private adapter (previously returned no cover). Command: `mvn -q -pl api -am test -Dtest='RemoteMediaHttpTest,AlbumArtworkHttpTest,RemoteCatalogueTest,S3RemoteMediaTest'`: PASS, including the new `RemoteMediaHttpTest` case (unauthenticated 401 with zero storage calls, listener 200 with a decodable PNG, every storage GET ranged from byte 0, cached repeat makes no remote reads, untagged track 404, no `Location` redirect) and the unchanged local-mode `AlbumArtworkHttpTest`. Synthetic fixtures and the in-process fake S3 only; no real B2, personal media or deployment. The full suite was not rerun.
+
+### Real B2 staging and restore rehearsal — 2026-12-31
+
+Host xps-homelab, JDK 25 (default; unchanged), jar `api/target/normal-bias-api-0.1.4.jar` built before this check, no product code changed. Synthetic MP3s only, temporary data under `/tmp/nb-b2-rehearsal`, owner-supplied test bucket `robintegg-test-bucket` (`eu-central-003`), prefixes `staging-rehearsal-20261231/` and `staging-restore-20261231/`; credentials existed only in a separate terminal and were checked with boolean tests. Results: dry run, execute (3 `UPLOADED`, `READY`) and repeat (3 `ALREADY_PRESENT`) passed for both prefixes; independent curl SigV4 list/`HEAD`/`GET` confirmed size and SHA-256; b2-mode playback (full, five 206 ranges, 416, `HEAD`), unauthorized cases (401/403), embedded PNG artwork (200, 404 for untagged tracks) and a full inspection (no findings) passed against both prefixes, the restore run with local audio removed. Not run: deletion (deliberately), versioning/lifecycle/`ListObjectVersions`, multipart, key-permission probing, load/cost measurement, deployed-host or device playback. Details and the reproducible procedure are in [remote-migration.md](remote-migration.md#real-b2-staging-rehearsal-2026-12-31). Staged objects remain in the bucket.
+
+### Server Java 25 upgrade — 2027-01-01
+
+Scope: root reactor (`api`, `cli`), `Dockerfile`, `scripts/prepare-container.sh` and directly related docs. The Codename One client keeps Java 17 sources and its JDK 21 build; its migration is separate.
+
+- `mvn clean verify` on Temurin 25.0.5.1, Maven 3.9.12, Spring Boot 3.5.16: PASS (104 API tests plus CLI tests; `java.version=25`).
+- Container: `eclipse-temurin:25-jre-noble` image built from the staged API/uploader jars and reported Java 25; removed afterwards. - `scripts/prepare-container.sh` end to end with Java 25 (default) and `CLIENT_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`: PASS, exit 0 (42 CLI tests (1 skipped), 104 API tests and 49 client tests; staged `target/container`; the image built from it reports Java 25). The first run exposed a missing `unzip`, a documented prerequisite, installed locally.
+- Error behaviour: unset `CLIENT_JAVA_HOME`, a Java 25 or nonexistent `CLIENT_JAVA_HOME`, and selecting Java 21 for the server each exit 1 with a clear message. The client JDK check now runs before the server build, because originally it failed only after the roughly five-minute build.
+- Not run: deployment, release, retained-service restart.
+
+## Client Java 17 alignment — 2027-01-01
+
+Environment: Linux, OpenJDK 21 (`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`; the default shell JDK 25 was not used), Maven 3.9.12, Codename One 7.0.282 unchanged. Baseline: `client/common` already compiled at Java 17 (class-file major 61) and `codename1.arg.java.version=17` was set. The stale Java 8 values were the parent `client/pom.xml` `java.version`, `maven.compiler.source/target` and `kotlin.compiler.jvmTarget`; current upstream generator output has the same split (parent 1.8, common 17). Those four properties are now 17. No sources, dependencies or server/container files changed.
+
+- `./client/build-web.sh`: **PASS**, 49 client unit tests, 0 failures/errors/skips; web bundle produced in `client/target/web`. Log `/tmp/j17-web.log`. Codename One itself compiles its generated native-interface glue with `-source 8 -target 8` (obsolete-option warning); this is not project-configurable.
+- **Not run:** iOS/Android/CarPlay builds (need macOS/Xcode or cloud credentials; out of scope), desktop simulator, browser smoke/audio suite. Their compiled Java level was already 17 before this change, so this PR does not alter their output.
+
+### Server Java 25 re-check after client PR #43 merge — 2027-01-01
+
+Merged `origin/main` (including the Java 17 client alignment) into `java25-server`; README and verification conflicts resolved by keeping both sides. `CLIENT_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./scripts/prepare-container.sh` with Java 25 as default: PASS, 42 CLI (1 skipped), 104 API and 49 client tests. The client check accepts only JDK 21, the version verified; JDK 17 was not tried.
+
+### B2 remote-media PR #41 conflict resolution against Java 25/Java 17 main — 2027-01-01
+
+Merged `origin/main` (Java 25 server, Java 17 client alignment) into `b2-remote-media-rollout`; the only conflict was this file, resolved by keeping both sides. `mvn -q clean verify` from the repository root on Temurin 25.0.5.1: PASS, 205 tests, 0 failures/errors, 1 skipped (pre-existing), including the B2 remote-media suites against the in-process fake S3. Not run: client build (no client files changed by the B2 branch), real B2, deployment, UI (no visible change).

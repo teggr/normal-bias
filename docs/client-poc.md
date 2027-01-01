@@ -1,6 +1,10 @@
 # Web listening-client PoC
 
-The Codename One client lives in `client/`, with a separate Maven reactor and Java 17 source compiled using a Java 21 JDK. The API and uploader remain Java 21. Building the API does not build the client. Codename One 7.0.282 is pinned in the client POM.
+The Codename One client lives in `client/`, with a separate Maven reactor and Java 17 source compiled using a Java 21 JDK. The API and uploader use Java 25. Building the API does not build the client. Codename One 7.0.282 is pinned in the client POM.
+
+### Java language level
+
+Client common sources compile at Java 17 (`maven-compiler-plugin` `source`/`target` 17 in `client/common/pom.xml`, class-file major 61), and `codename1.arg.java.version=17` in `client/common/codenameone_settings.properties` selects the Java 17 toolchain for Codename One build-server targets. `client/pom.xml` declares the same level in `java.version`, `maven.compiler.source/target` and `kotlin.compiler.jvmTarget`, so the parent no longer advertises Java 8. Requirements: a JDK 17 or newer on `JAVA_HOME` (the project default remains JDK 21; the simulator accepts JDK 17-25). Codename One stays at 7.0.282. The client is still limited to the Codename One Java API subset, so check newer `java.*` classes with `.agent-skills/codename-one/tools/IsApiSupported.java`. During the JavaScript build the Codename One plugin compiles its own generated native-interface glue with `-source 8 -target 8`; that is plugin-controlled, not client source.
 
 The shared Java web/iPhone client supports server-discovered login, remembered sessions, logout and scoped playback URL renewal. Serve the generated web assets from the same API origin (HTTP by default for initial Tailscale hosting; HTTPS remains configurable) to use authentication; see the client flow in [authentication](authentication.md#listening-clients). The commands below deliberately use loopback-only demo mode for synthetic fixtures. See [authentication](authentication.md); do not expose demo mode; use required authentication for Tailscale HTTP hosting.
 
@@ -15,7 +19,7 @@ From the repository root:
 ```sh
 mvn clean verify
 ./client/build-web.sh
-java -jar api/target/normal-bias-api-0.1.3.jar \
+java -jar api/target/normal-bias-api-0.1.4.jar \
   --normalbias.auth.mode=demo \
   --spring.web.resources.static-locations="file:$(pwd)/client/target/web/"
 ```
@@ -23,7 +27,7 @@ java -jar api/target/normal-bias-api-0.1.3.jar \
 Open `http://127.0.0.1:8080/`. In another terminal, upload the bundled synthetic fixture to start:
 
 ```sh
-java -jar cli/target/normal-bias-cli-0.1.3.jar api/src/test/resources
+java -jar cli/target/normal-bias-cli-0.1.4.jar api/src/test/resources
 ```
 
 The web build script runs the client JUnit tests and compatibility check, translates Java to JavaScript locally, and replaces only the generated `client/target/web/` directory with the extracted static bundle. All generated output is ignored by Git. Static-resource serving is configured at launch; required authentication remains the normal server default. Keep the trailing slash in the static-resource location. Do not serve the repository root as the web root.
