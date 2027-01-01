@@ -95,7 +95,7 @@ mvn clean verify          # API and uploader, including tests
 ./client/build-web.sh     # Separate client reactor, tests and browser bundle
 ```
 
-Client common sources target Java 17; the builds use JDK 21 and pinned Codename One 7.0.282. The root Maven reactor does not build the client. Browser playback uses a documented narrow JavaScript audio bridge; UI, API access and queue policy remain Java.
+Client common sources and the client parent POM target Java 17 (JDK 17+ required; see [docs/client-poc.md](docs/client-poc.md#java-language-level)); the builds use JDK 21 and pinned Codename One 7.0.282. The root Maven reactor does not build the client. Browser playback uses a documented narrow JavaScript audio bridge; UI, API access and queue policy remain Java.
 
 Start with the [local API/CLI guide](docs/local-poc.md) and [web client guide](docs/client-poc.md). For a desktop simulator with a disposable library, use `./client/demo-simulator.sh` and the [simulator guide](docs/simulator-poc.md).
 
