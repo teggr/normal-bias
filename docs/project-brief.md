@@ -1,10 +1,14 @@
 # Normal Bias: project brief and constraints
 
+## Deployment target reconfiguration prepared - 2026-12-29
+
+The prepared `config/deploy.yml` now targets `https://music.rebelcraft.dev` at `167.233.69.173`, uses SSH user `root`, requests Let's Encrypt HTTP-01 validation, and mounts host `/normal-bias-data` at `/var/lib/normal-bias`. On 2027-01-01 Robin confirmed retaining `music.rebelcraft.dev` rather than changing to `play.rebelcraft.dev`. This updates the prepared configuration only; no deployment, host/DNS/firewall change, data migration, or live acceptance was performed. Before deployment, verify the host and SSH key, DNS and network access, that the shared Traefik exposes HTTP port 80 for HTTP-01, and that the new storage path is dedicated and safe to use. Historical deployment records below describe the prior live target and remain historical.
+
 ## Release 0.1.4 published; deployment deferred — 2026-12-04
 
 The album-grouping change is published as `teggr/normal-bias:0.1.4` and `latest` for Linux/amd64, registry digest `sha256:49f54d1d2fbcf14c23dd05832cae93786e90fe9f3e450eda684ce3d45835b9f7`. Git tag `v0.1.4` points to source commit `d175d86cc884df7d3a7db5d17b1cf1dd805c2b8a`; the release branch also contains follow-up commit `e2af485` for SSH host-key configuration. The API groups complete albums by title across performers; no schema migration or metadata rewrite is required.
 
-Root Maven verification, the Codename One web build, the synthetic compilation-album browser regression, and disposable container and two-instance overlap checks passed. **The 0.1.4 image has not been deployed.** Robin asked to leave it published and handle deployment himself. The current worktree has his uncommitted `config/deploy.yml` override with strict SSH host-key checking disabled; it is intentionally preserved and is not part of the pushed branch. A successful connectivity test with checking disabled does not verify the server identity. See [deployment](deployment.md) and [verification](verification.md) for exact evidence and limitations.
+Root Maven verification, the Codename One web build, the synthetic compilation-album browser regression, and disposable container and two-instance overlap checks passed. **The 0.1.4 image has not been deployed.** At the time, Robin asked to leave it published and handle deployment himself; the worktree had an uncommitted `config/deploy.yml` override with strict SSH host-key checking disabled, which was not part of the pushed release branch. A successful connectivity test with checking disabled did not verify the server identity. The prepared configuration has since been changed as described above; the new host key must be independently verified. See [deployment](deployment.md) and [verification](verification.md) for exact evidence and limitations.
 
 ## Physical iPhone trial accepted — 2026-12-04
 
