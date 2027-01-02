@@ -1,6 +1,6 @@
 package dev.normalbias.api;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import dev.normalbias.cli.UploadCli;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;

@@ -38,7 +38,7 @@ class RemoteMigrationTest {
         var db = new JdbcTemplate(source);
         var store = new TrackStore(db, new StorageOperations(db, new DataSourceTransactionManager(source), directory), 1048576);
         store.upload(new ByteArrayInputStream(tone), "tone.mp3", tone.length);
-        store.edit(toneId, new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"title\":\"Edited title\",\"artist\":\"An Artist\"}"));
+        store.edit(toneId, new tools.jackson.databind.ObjectMapper().readTree("{\"title\":\"Edited title\",\"artist\":\"An Artist\"}"));
         // Not a valid MP3: the tool copies bytes and never parses audio.
         secondFile = root.resolve("music/" + secondId + ".mp3");
         Files.write(secondFile, second);

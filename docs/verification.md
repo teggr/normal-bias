@@ -2479,3 +2479,13 @@ Merged `origin/main` (including the Java 17 client alignment) into `java25-serve
 ### B2 remote-media PR #41 conflict resolution against Java 25/Java 17 main — 2027-01-01
 
 Merged `origin/main` (Java 25 server, Java 17 client alignment) into `b2-remote-media-rollout`; the only conflict was this file, resolved by keeping both sides. `mvn -q clean verify` from the repository root on Temurin 25.0.5.1: PASS, 205 tests, 0 failures/errors, 1 skipped (pre-existing), including the B2 remote-media suites against the in-process fake S3. Not run: client build (no client files changed by the B2 branch), real B2, deployment, UI (no visible change).
+
+### Spring Boot 4.2.1 / Jackson 3 migration — 2027-01-02
+
+Linux, Temurin 25.0.5.1 server, Java 21 client build, Maven 3.9.12, `java.io.tmpdir` on disk (the `/tmp` tmpfs gives SQLite `IOERR_WRITE` in unrelated tests). Resolved: Spring Boot 4.2.1, Spring Security 7.2.1, Jackson 3.1.9. The Dependabot bump alone failed to compile (Jackson 3 packages, relocated Flyway/security/test-autoconfigure packages).
+
+Changes: API uses `tools.jackson.*`; `spring-boot-starter-webmvc` and `spring-boot-starter-flyway` replace `starter-web` and the bare Flyway wiring, `spring-boot-starter-webmvc-test` added for tests. Jackson 3 exceptions are unchecked, so the handlers that relied on `IOException` for malformed JSON (stored artwork provenance, MusicBrainz response, shared job snapshots, local admin exchange) now catch `JacksonException` explicitly and keep their previous failure behaviour. The upload CLI keeps Jackson 2 (`com.fasterxml`, unchanged, shaded). Jackson 3 writes JSON object properties alphabetically and app-private snapshots/provenance dates as ISO strings (both old and new forms read back); no API field/shape changes.
+
+- `mvn -B clean verify` (root): **PASS**, 163 API tests + 42 CLI (1 pre-existing skip), 0 failures.
+- `node client/tests/browser-smoke.cjs` (Playwright 1.66.1, Chromium 1260, helper from the Playwright PR) against the Boot 4 jar and web build: **1 of 4 full passes**; the other runs failed client-side assertions ("no top-level Queue action" twice, raster tolerance 1.09 vs < 1 once), all after the API-backed sections passed and not backend errors. The same assertion classes also fail intermittently on Boot 3.5.16, so the suite is flaky on this host.
+- **Not run:** real B2/S3 and MusicBrainz/Cover Art Archive (tests use local fakes), deployed instances with mixed old/new versions during overlap (older instances read the alphabetised JSON fine but were not run), other `client/tests/*.cjs`, mobile/CarPlay.

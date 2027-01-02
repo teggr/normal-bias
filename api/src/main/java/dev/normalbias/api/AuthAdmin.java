@@ -1,6 +1,6 @@
 package dev.normalbias.api;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import jakarta.annotation.PreDestroy;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Component;
@@ -98,7 +98,8 @@ class AuthAdmin implements AutoCloseable {
             byte[] bytes = json.writeValueAsBytes(request); output.writeInt(bytes.length); output.write(bytes); output.flush();
             int length = input.readInt(); if (length < 1 || length > 1_048_576) throw new IOException("Invalid administration response");
             byte[] reply = input.readNBytes(length); if (reply.length != length) throw new IOException("Incomplete administration response");
-            return json.readValue(reply, new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() { });
+            try { return json.readValue(reply, new tools.jackson.core.type.TypeReference<Map<String, Object>>() { }); }
+            catch (tools.jackson.core.JacksonException failure) { throw new IOException("Invalid administration response", failure); }
         }
     }
     static String checkedAppOrigin(String value) {

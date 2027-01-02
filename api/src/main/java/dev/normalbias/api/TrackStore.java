@@ -1,7 +1,7 @@
 package dev.normalbias.api;
 
 import com.mpatric.mp3agic.*;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -87,9 +87,8 @@ public class TrackStore {
             if (!changes.isObject() || changes.isEmpty()) {
                 throw error(HttpStatus.BAD_REQUEST, "Provide a nonempty metadata object");
             }
-            var fields = changes.fieldNames();
-            while (fields.hasNext()) {
-                if (!Set.of("title", "artist", "album").contains(fields.next())) {
+            for (String field : changes.propertyNames()) {
+                if (!Set.of("title", "artist", "album").contains(field)) {
                     throw error(HttpStatus.BAD_REQUEST, "Only title, artist and album can be edited");
                 }
             }

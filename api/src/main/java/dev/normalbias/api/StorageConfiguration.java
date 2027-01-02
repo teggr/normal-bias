@@ -1,7 +1,7 @@
 package dev.normalbias.api;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.flyway.FlywayMigrationStrategy;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.*;
 import java.io.IOException;
 import java.nio.file.Path;

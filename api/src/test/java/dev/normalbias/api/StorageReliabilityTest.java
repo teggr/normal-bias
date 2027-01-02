@@ -149,7 +149,7 @@ class StorageReliabilityTest {
                     .post("/api/tracks").contentType("audio/mpeg").content(tone)).andReturn().getResponse();
             assertEquals(500, response.getStatus());
             assertEquals("no-store", response.getHeader("Cache-Control"));
-            var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getContentAsString());
+            var json = new tools.jackson.databind.ObjectMapper().readTree(response.getContentAsString());
             assertEquals("upload-integrity-failed", json.path("code").asText());
             assertTrue(json.path("message").asText().contains("can be uploaded again"));
             assertEquals("/api", json.path("_links").path("api").path("href").asText());

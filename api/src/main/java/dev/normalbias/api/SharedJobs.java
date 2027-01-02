@@ -1,13 +1,14 @@
 package dev.normalbias.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.io.*;
 import java.nio.channels.*;
 import java.nio.file.*;
 
 /** Small shared job snapshots; atomic replacement prevents readers seeing partial JSON. */
 final class SharedJobs {
-    static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    static final ObjectMapper JSON = JsonMapper.builder().findAndAddModules().build();
     static void write(Path path, Object value) {
         try {
             Files.createDirectories(path.getParent());
@@ -21,6 +22,7 @@ final class SharedJobs {
     static <T> T read(Path path, Class<T> type) {
         try { return JSON.readValue(Files.readAllBytes(path), type); }
         catch (IOException failure) { throw new UncheckedIOException(failure); }
+        catch (tools.jackson.core.JacksonException failure) { throw new UncheckedIOException(new IOException(failure)); }
     }
     private static final java.util.Set<Path> LOCAL = new java.util.HashSet<>();
     static final class Lease implements AutoCloseable {
