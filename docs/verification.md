@@ -2489,3 +2489,14 @@ Linux, Java 25 server / Java 21 client build, Node with `playwright-core` 1.66.1
 - `node client/tests/browser-smoke.cjs` on 1.66.1: **PASS** in 2 of 3 runs (all 9 sections). The third failed only the 1-pixel raster tolerance assertion in the scroll-preservation check (measured 1.08 vs < 1). Baseline 1.57.0 with its matching Chromium 1148 failed earlier on this host ("no top-level Queue action"), so the older stack was not a cleaner reference.
 - `search()` in `browser-smoke.cjs` now waits for the search textbox or "Show search" control, because the Codename One semantics tree is published asynchronously after a view change (observed as a flaky timeout before the bump).
 - **Not run:** the other `client/tests/*.cjs` scripts; most need per-script fixtures, a different API launcher or iOS tooling not available here. Real external services (B2, artwork providers) were not exercised.
+
+### Browser smoke flake diagnosis — 2027-01-02
+
+Linux, Playwright 1.66.1, Chromium 1260, Boot 4 jar, repeated `node client/tests/browser-smoke.cjs` runs. Assertions and thresholds are unchanged; the helper races against Codename One's asynchronously published semantics tree and layout were fixed instead:
+
+- "no top-level Queue action": asserted on the outgoing view; now waits for the settled Library ("All songs") first.
+- Scroll-preservation raster check (mean error 1.07–1.09 vs < 1): not load-related. The kinetic drag ended on a fractional scroll offset, and the restored canvas re-antialiased bold titles; a wheel scroll of 340 px gives an integer offset and restores identically. Retrying the comparison gave the same value, so no retry was added. The restored canvas is also awaited until it stops repainting.
+- Dropped clicks (Now Playing before Queue, search field focus, Player information second tap): repeated/waited for the expected state rather than asserting immediately.
+- "navigation preserves paused position": baseline now taken after the seek position settles; failure message prints both positions.
+
+Result on Boot 4 across the runs: 1/6 full passes before these changes, then 4/8, 6/8 and 9/10 after successive fixes. The remaining failures were also stale-click timeouts in the same helper family.
