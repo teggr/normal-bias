@@ -34,7 +34,11 @@ async function click(page, name, index = 0, role = 'button') {
 }
 async function openQueue(page) {
     if (await page.getByRole('button', {name:'Clear queue',exact:true}).count()) return;
-    if (await page.getByRole('button', {name:'Now Playing',exact:true}).count()) await click(page,'Now Playing');
+    // A Now Playing click can be dropped while CN1 is still reconciling the previous view; repeat it until the player shows.
+    for (let attempt = 0; attempt < 4 && !(await page.getByRole('button', {name:'Queue',exact:true}).count()); attempt++) {
+        if (await page.getByRole('button', {name:'Now Playing',exact:true}).count()) await click(page,'Now Playing');
+        await delay(800);
+    }
     await click(page,'Queue');
     await page.getByRole('button', {name:'Back to Now Playing',exact:true}).waitFor();
 }
@@ -49,11 +53,17 @@ async function text(page, value) {
     await until(() => page.getByText(value, {exact:true}).count().then(n => n > 0), value);
 }
 async function search(page, query, submitWithEnter = false) {
+    // CN1 publishes its semantics tree asynchronously after a view change; wait for either control.
+    await until(async () => (await page.getByRole('textbox').count()) + (await page.getByRole('button',{name:'Show search',exact:true}).count()) > 0, 'search control');
     if (!(await page.getByRole('textbox').count())) await click(page,'Show search');
-    const box = await page.getByRole('textbox').first().boundingBox();
-    await page.mouse.click(box.x + 20, box.y + box.height / 2);
     const editor = page.locator('input:focus, textarea:focus');
-    await editor.waitFor({timeout:5000});
+    // A click during CN1's layout reconciliation can miss the field; re-read its bounds and click again.
+    for (let attempt = 0; ; attempt++) {
+        await delay(300);
+        const box = await page.getByRole('textbox').first().boundingBox();
+        await page.mouse.click(box.x + 20, box.y + box.height / 2);
+        try { await editor.waitFor({timeout:2500}); break; } catch (error) { if (attempt >= 3) throw error; }
+    }
     await editor.fill(query);
     if (submitWithEnter) {
         await page.keyboard.press('Enter');
@@ -301,6 +311,7 @@ async function seed(origin) {
         return a && b && Math.abs(a.y-b.y)<1;
     }, 'player drag settled');
     await click(page, 'Player information');
+    await delay(600); // Let the semantics mirror reflect whether the first tap only stopped the scroll.
     if (await page.getByRole('button',{name:'Player information',exact:true}).count()) await click(page,'Player information');
     await page.getByRole('button', {name:'Show artwork', exact:true}).waitFor();
     assert.equal(await page.getByRole('dialog').count(),0,'information swaps inline');
@@ -315,14 +326,19 @@ async function seed(origin) {
     await page.mouse.click(compactSeek.x + compactSeek.width * 0.55, compactSeek.y + compactSeek.height / 2);
     await until(async () => Math.abs((await audio(page))[0].time - 6.6) < 0.8, 'paused compact seek changes position promptly', 2000);
     assert.equal((await audio(page))[0].paused, true, 'seeking does not resume paused playback');
-    const retainedAudio = await audio(page);
+    // The element applies a seek asynchronously; baseline the position once it has stopped changing.
+    let retainedAudio = await audio(page);
+    await until(async () => { await delay(300); const next = await audio(page); const same = next[0].time === retainedAudio[0].time; retainedAudio = next; return same; }, 'paused seek position settled');
     await click(page,'Library');
+    // The accessibility mirror lags the view change; assert on the settled Library, not the outgoing player.
+    await page.getByRole('button',{name:'All songs',exact:true}).waitFor();
+    await delay(400);
     assert.equal(await page.getByRole('button',{name:'Queue',exact:true}).count(),0,'no top-level Queue action');
     assert.equal(await page.getByRole('radio').count(),0,'no navigation tab strip');
     await click(page,'Now Playing');
     const returnedAudio = await audio(page);
     assert.equal(returnedAudio[0].src,retainedAudio[0].src,'navigation retains stream');
-    assert.ok(Math.abs(returnedAudio[0].time-retainedAudio[0].time)<0.3,'navigation preserves paused position');
+    assert.ok(Math.abs(returnedAudio[0].time-retainedAudio[0].time)<0.3,'navigation preserves paused position: '+retainedAudio[0].time+' -> '+returnedAudio[0].time);
     assert.equal(returnedAudio[0].paused,true,'navigation preserves paused intent');
     await page.screenshot({path:path.join(repo,'client/target/browser-compact.png')});
     await click(page, 'Player information');
@@ -371,7 +387,7 @@ async function seed(origin) {
         return decoded.stdout;
     }
     const initialPixels=await libraryPixels('library-scroll-initial.png');
-    await page.mouse.move(500,620);await page.mouse.down();await page.mouse.move(500,280,{steps:18});await page.mouse.up();
+    await page.mouse.move(500,500);await page.mouse.wheel(0,340);
     // CN1's accessibility mirror can retain old scroll geometry; compare actual
     // canvas pixels after kinetic motion, rather than its clipped placeholders.
     let scrolledPixels, previousPixels, stableAt=0;
@@ -386,7 +402,15 @@ async function seed(origin) {
     let catalogueLoads=0;
     page.on('request',r=>{if(r.method()==='GET'&&new URL(r.url()).pathname==='/api/tracks')catalogueLoads++});
     await click(page,'Now Playing');await click(page,'Library');await delay(500);
-    const restoredPixels=await libraryPixels('library-scroll-restored.png');
+    // Let the reattached canvas finish repainting (lazy covers) before comparing.
+    let restoredPixels, lastRestored, restoredStableAt=0;
+    await until(async()=>{
+        restoredPixels=await libraryPixels('library-scroll-restored.png');
+        if(lastRestored && restoredPixels.equals(lastRestored)){if(!restoredStableAt)restoredStableAt=Date.now();}
+        else restoredStableAt=0;
+        lastRestored=restoredPixels;
+        return restoredStableAt && Date.now()-restoredStableAt>600;
+    },'restored Library canvas stops repainting');
     // Reattaching a CN1 canvas can round text/scroll geometry by one pixel.
     // Require the same rendered region within two pixels and <1/255 mean RGB error.
     const stride=700*3;let difference=Infinity;
