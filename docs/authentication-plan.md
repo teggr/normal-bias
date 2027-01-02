@@ -45,7 +45,7 @@ Introduce links/actions additively on the entry/session responses and library re
 
 ## Architecture and remaining client work
 
-The server uses Spring Security 6.5.11 from the existing Spring Boot 3.5.16 dependency set, without upgrading Boot or Codename One. The login/session/logout/grant flow and invitation/reset/password-change UI are implemented; see the operating guide for fragment links, pasted native links and optional CLI share-link output.
+The server uses Spring Security from the Spring Boot dependency set (historically 6.5.11 under Boot 3.5.16; 7.2.1 under Boot 4.2.1), without upgrading Boot or Codename One. The login/session/logout/grant flow and invitation/reset/password-change UI are implemented; see the operating guide for fragment links, pasted native links and optional CLI share-link output.
 
 **Browser:** durable server-side sessions with persistent HttpOnly/Secure cookies under HTTPS and an appropriate SameSite policy, keeping API and client same-origin. Persist session validity/idle/absolute deadlines in H2 and keep cookie expiry consistent with the agreed lifetime. Retain CSRF protection for cookie-authenticated mutations, including login/logout. API failures return structured 401/403 responses rather than HTML redirects. Public access is limited to shell assets and authentication bootstrap/invitation/reset flows; it does not expose library data. No browser credentials in localStorage or generated assets.
 

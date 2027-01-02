@@ -99,7 +99,7 @@ class SqliteOverlapTest {
     }
     @Test void artworkJobCanBePreviewedAndAcceptedByAnotherInstance() throws Exception {
         try(var old=new Instance(root);var replacement=new Instance(root)) {
-            Track track=old.upload();old.tracks.edit(track.id(),new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("artist","Artist").put("album","Album"));
+            Track track=old.upload();old.tracks.edit(track.id(),new tools.jackson.databind.ObjectMapper().createObjectNode().put("artist","Artist").put("album","Album"));
             var png=new ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(16,16,1),"png",png);
             String release="11111111-1111-1111-1111-111111111111";
             AlbumProvider provider=new AlbumProvider() {
@@ -122,7 +122,7 @@ class SqliteOverlapTest {
     }
     @Test void backgroundProviderWorkIsClaimedOnceWithoutBlockingPeerStartup() throws Exception {
         try(var old=new Instance(root);var replacement=new Instance(root);var pool=Executors.newSingleThreadExecutor()) {
-            Track track=old.upload();old.tracks.edit(track.id(),new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("artist","Artist").put("album","Album"));
+            Track track=old.upload();old.tracks.edit(track.id(),new tools.jackson.databind.ObjectMapper().createObjectNode().put("artist","Artist").put("album","Album"));
             var entered=new CountDownLatch(1);var release=new CountDownLatch(1);var calls=new java.util.concurrent.atomic.AtomicInteger();
             AlbumProvider provider=new AlbumProvider() {
                 public List<Candidate> search(String artist,String album) throws InterruptedException {

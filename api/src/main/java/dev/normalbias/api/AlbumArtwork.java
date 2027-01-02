@@ -1,6 +1,7 @@
 package dev.normalbias.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.annotation.PreDestroy;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,7 +25,7 @@ public class AlbumArtwork {
     public record Result(String revision, List<String> trackIds) {}
     public record Status(String id, String state, String message, String revision, int tracks) {}
     public record Provenance(String revision, String provider, String releaseId, String sourceUrl,
-                             OffsetDateTime acceptedAt, String imageHash, com.fasterxml.jackson.databind.JsonNode evidence) {}
+                             OffsetDateTime acceptedAt, String imageHash, tools.jackson.databind.JsonNode evidence) {}
     public Provenance provenance(String trackId) {
         tracks.get(trackId);
         return db.query("SELECT s.* FROM album_members m JOIN album_selections s ON m.selection_id=s.id WHERE m.track_id=?",
@@ -32,7 +33,7 @@ public class AlbumArtwork {
                     try { return new Provenance(row.getString("id"), row.getString("provider"), row.getString("release_id"),
                             row.getString("source_url"), TrackStore.databaseTime(row, "accepted_at"), row.getString("image_hash"),
                             json.readTree(row.getString("evidence"))); }
-                    catch (IOException ex) { throw new IllegalStateException("Invalid stored artwork provenance", ex); }
+                    catch (tools.jackson.core.JacksonException ex) { throw new IllegalStateException("Invalid stored artwork provenance", ex); }
                 }, trackId).stream().findFirst().orElseThrow(() -> error(HttpStatus.NOT_FOUND, "No accepted cover"));
     }
     public record Candidates(List<AlbumProvider.Candidate> items, int offset, int limit, int total) {}
@@ -65,7 +66,7 @@ public class AlbumArtwork {
         return new LibraryLock(jobDirectory.resolve("job-" + id.substring(0,2) + ".lock"));
     }
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
 
     public AlbumArtwork(TrackStore tracks, JdbcTemplate db, TransactionTemplate tx, AlbumProvider provider,
                         StorageDirectory storage) throws IOException {
@@ -109,7 +110,7 @@ public class AlbumArtwork {
                 evidence.add(List.of(t, db.queryForMap("SELECT metadata_revision, artwork_revision FROM tracks WHERE id = ?", id)));
             }
             return json.writeValueAsString(evidence);
-        } catch (IOException ex) { throw new IllegalStateException(ex); }
+        } catch (tools.jackson.core.JacksonException ex) { throw new IllegalStateException(ex); }
     }
     static String hash(byte[] bytes) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }

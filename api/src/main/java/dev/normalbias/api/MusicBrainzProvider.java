@@ -1,6 +1,6 @@
 package dev.normalbias.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import java.io.*;
 import java.net.*;
@@ -102,8 +102,11 @@ public class MusicBrainzProvider implements AlbumProvider {
     }
     @Override public List<Candidate> search(String artist, String album) throws IOException, InterruptedException {
         String query = "release:" + quoted(album) + (artist == null || artist.isBlank() ? "" : " AND artist:" + quoted(artist));
-        var root = json.readTree(request(URI.create(musicBrainz + "/ws/2/release/?fmt=json&limit=10&query="
-                + URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8)), false));
+        byte[] body = request(URI.create(musicBrainz + "/ws/2/release/?fmt=json&limit=10&query="
+                + URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8)), false);
+        tools.jackson.databind.JsonNode root;
+        try { root = json.readTree(body); }
+        catch (tools.jackson.core.JacksonException malformed) { throw new IOException("Malformed provider response", malformed); }
         if (!root.path("releases").isArray()) throw new IOException("Malformed provider releases");
         var result = new ArrayList<Candidate>();
         for (var row : root.path("releases")) {

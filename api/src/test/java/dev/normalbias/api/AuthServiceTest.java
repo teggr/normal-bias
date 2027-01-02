@@ -153,7 +153,7 @@ class AuthServiceTest {
         }
     }
     @Test void localCommandsUseOwnerOnlySocketAndTheExistingService() throws Exception {
-        try (var f = new Fixture(directory, new Time()); var admin = new AuthAdmin(f.auth, new com.fasterxml.jackson.databind.ObjectMapper(), f.storage, new AuthSecurity("required", "127.0.0.1"))) {
+        try (var f = new Fixture(directory, new Time()); var admin = new AuthAdmin(f.auth, new tools.jackson.databind.ObjectMapper(), f.storage, new AuthSecurity("required", "127.0.0.1"))) {
             Path socket;
             try (var paths = Files.list(AuthAdmin.socket(directory).getParent())) { socket = paths.filter(p -> p.toString().endsWith(".sock")).findFirst().orElseThrow(); }
             assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(socket.getParent()));
