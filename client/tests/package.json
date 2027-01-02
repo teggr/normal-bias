@@ -3,5 +3,5 @@
   "private": true,
   "description": "Test orchestration only; the application is authored in Java/Codename One.",
   "scripts": { "test": "node browser-smoke.cjs" },
-  "devDependencies": { "playwright-core": "1.57.0" }
+  "devDependencies": { "playwright-core": "1.66.1" }
 }
