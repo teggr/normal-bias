@@ -1,5 +1,9 @@
 # Verification record
 
+## Pull request dependency review — 2027-01-01
+
+Added `.github/workflows/dependency-review.yml`, which runs `actions/dependency-review-action` (pinned to the v5.0.1 commit) on pull requests with read-only `contents` permission. Eligibility: the repository is public and its dependency graph is available (the SBOM API lists 52 packages); no workflows existed previously. The action compares dependency changes in each PR and fails on known vulnerabilities at its default severity; it does not scan existing dependencies, and it does not run on pushes. The YAML parses; first real execution is on the PR that adds it. No application code, build or deployment changed.
+
 ## Merge latest base into deployment configuration branch — 2027-01-01
 
 Fetched `origin` and merged the 15 commits from `origin/main` into `teggr-deploy-config`. Resolved documentation conflicts by preserving the prepared deployment target and storage path while retaining the base branch's 0.1.4 release history and strict SSH host-key verification requirements. No deployment or live-host changes were made.
