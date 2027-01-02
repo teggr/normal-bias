@@ -2479,3 +2479,13 @@ Merged `origin/main` (including the Java 17 client alignment) into `java25-serve
 ### B2 remote-media PR #41 conflict resolution against Java 25/Java 17 main — 2027-01-01
 
 Merged `origin/main` (Java 25 server, Java 17 client alignment) into `b2-remote-media-rollout`; the only conflict was this file, resolved by keeping both sides. `mvn -q clean verify` from the repository root on Temurin 25.0.5.1: PASS, 205 tests, 0 failures/errors, 1 skipped (pre-existing), including the B2 remote-media suites against the in-process fake S3. Not run: client build (no client files changed by the B2 branch), real B2, deployment, UI (no visible change).
+
+### Playwright 1.66.1 browser-suite validation — 2027-01-02
+
+Linux, Java 25 server / Java 21 client build, Node with `playwright-core` 1.66.1, Playwright Chromium 1260 (`CI=1 CHROMIUM_PATH=…/chromium-1260/chrome-linux64/chrome`, `TMPDIR` on disk because the `/tmp` tmpfs caused SQLite I/O errors in unrelated API tests).
+
+- `mvn -q clean verify` (root, 1.57.0 unaffected): **PASS** once `java.io.tmpdir` was moved off tmpfs.
+- `./client/build-web.sh`: **PASS**.
+- `node client/tests/browser-smoke.cjs` on 1.66.1: **PASS** in 2 of 3 runs (all 9 sections). The third failed only the 1-pixel raster tolerance assertion in the scroll-preservation check (measured 1.08 vs < 1). Baseline 1.57.0 with its matching Chromium 1148 failed earlier on this host ("no top-level Queue action"), so the older stack was not a cleaner reference.
+- `search()` in `browser-smoke.cjs` now waits for the search textbox or "Show search" control, because the Codename One semantics tree is published asynchronously after a view change (observed as a flaky timeout before the bump).
+- **Not run:** the other `client/tests/*.cjs` scripts; most need per-script fixtures, a different API launcher or iOS tooling not available here. Real external services (B2, artwork providers) were not exercised.

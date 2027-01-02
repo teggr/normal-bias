@@ -49,6 +49,8 @@ async function text(page, value) {
     await until(() => page.getByText(value, {exact:true}).count().then(n => n > 0), value);
 }
 async function search(page, query, submitWithEnter = false) {
+    // CN1 publishes its semantics tree asynchronously after a view change; wait for either control.
+    await until(async () => (await page.getByRole('textbox').count()) + (await page.getByRole('button',{name:'Show search',exact:true}).count()) > 0, 'search control');
     if (!(await page.getByRole('textbox').count())) await click(page,'Show search');
     const box = await page.getByRole('textbox').first().boundingBox();
     await page.mouse.click(box.x + 20, box.y + box.height / 2);
